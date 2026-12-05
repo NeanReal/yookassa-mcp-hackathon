@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 import csv
 import io
@@ -78,6 +80,21 @@ CANCELLATION_HINTS = {
 ALLOWED_COLUMNS = frozenset({"order_id", "payment_id", "invoice_id", "order_status", "order_amount"})
 MAX_IMPORT_BYTES = 262_144
 MAX_ORDER_ROWS = 5_000
+
+
+def _time_window(iso_ts: str | None, *, before_minutes: int = 30, after_minutes: int = 30) -> tuple[str, str] | None:
+    if not iso_ts or not isinstance(iso_ts, str):
+        return None
+    try:
+        dt = datetime.fromisoformat(iso_ts.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    dt_utc = dt.astimezone(timezone.utc)
+    start = (dt_utc - timedelta(minutes=before_minutes)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    end = (dt_utc + timedelta(minutes=after_minutes)).strftime("%Y-%m-%dT%H:%M:%S.999Z")
+    return start, end
 
 
 def _parse_amount_value(raw_value: str) -> str:
@@ -302,6 +319,21 @@ class DemoMCP:
             "amount": {"value": "2450.00", "currency": "RUB"},
             "created_at": "2026-12-05T11:05:00.000Z",
         },
+        "66666666-6666-4666-8666-666666666666": {
+            "id": "66666666-6666-4666-8666-666666666666",
+            "status": "canceled",
+            "test": True,
+            "amount": {"value": "1990.00", "currency": "RUB"},
+            "cancellation_reason": "3d_secure_failed",
+            "created_at": "2026-12-05T12:10:00.000Z",
+        },
+        "77777777-7777-4777-8777-777777777777": {
+            "id": "77777777-7777-4777-8777-777777777777",
+            "status": "succeeded",
+            "test": True,
+            "amount": {"value": "1990.00", "currency": "RUB"},
+            "created_at": "2026-12-05T12:14:00.000Z",
+        },
     }
 
     _INVOICES = {
@@ -319,6 +351,21 @@ class DemoMCP:
         if payment_id not in self._PAYMENTS:
             raise KeyError(payment_id)
         return dict(self._PAYMENTS[payment_id])
+
+    def list_payments(
+        self,
+        *,
+        created_at_gte: str,
+        created_at_lte: str,
+        status: str | None = None,
+        limit: int = 50,
+    ) -> list[dict]:
+        rows = []
+        for item in self._PAYMENTS.values():
+            ts = item.get("created_at", "")
+            if created_at_gte <= ts <= created_at_lte and (status is None or item["status"] == status):
+                rows.append(dict(item))
+        return rows[:limit]
 
     def get_invoice(self, invoice_id: str) -> dict:
         if invoice_id not in self._INVOICES:
@@ -359,17 +406,8 @@ class DemoMCP:
                     "payment_id": payment_id,
                     "status": "succeeded",
                     "fiscal_document_number": "40830",
-                    "registered_at": "2026-12-05T09:40:04.000Z",
-                },
-                {
-                    "id": "rcpt-demo-1043-ref",
-                    "type": "refund",
-                    "payment_id": payment_id,
-                    "refund_id": "33333333-3333-4333-8333-333333333333",
-                    "status": "succeeded",
-                    "fiscal_document_number": "40855",
-                    "registered_at": "2026-12-05T10:50:06.000Z",
-                },
+                    "registered_at": "2026-12-09T09:40:04.000Z",
+                }
             ]
         if refund_id == "33333333-3333-4333-8333-333333333333":
             return [
@@ -410,6 +448,36 @@ class Desk:
     def _source_label(self, tool_label: str) -> str:
         prefix = "MCP" if self.mode == "sandbox" else "Демо-данные"
         return f"{prefix}: {tool_label}"
+
+    def _find_nearby_same_amount_payments(
+        self,
+        *,
+        primary_id: str,
+        payment: dict,
+        before_minutes: int,
+        after_minutes: int,
+        active_only: bool = True,
+    ) -> tuple[list[dict] | None, bool]:
+        list_fn = getattr(self.mcp, "list_payments", None)
+        window = _time_window(payment.get("created_at"), before_minutes=before_minutes, after_minutes=after_minutes)
+        if not callable(list_fn) or window is None:
+            return None, False
+        try:
+            rows = list_fn(created_at_gte=window[0], created_at_lte=window[1], limit=50)
+            matches = []
+            target_val = Decimal(payment["amount"])
+            for row in rows:
+                if not isinstance(row, dict) or row.get("id") == primary_id or row.get("test") is False:
+                    continue
+                norm = flatten(row, STATUSES)
+                if norm["currency"] != payment["currency"] or Decimal(norm["amount"]) != target_val:
+                    continue
+                if active_only and norm["status"] not in {"succeeded", "waiting_for_capture", "pending"}:
+                    continue
+                matches.append(norm)
+            return matches, True
+        except (RuntimeError, ValueError, InvalidOperation, KeyError, TypeError):
+            return None, False
 
     def _finalize_draft(
         self,
@@ -507,256 +575,314 @@ class Desk:
         inv_id = entry.get("invoice_id")
         result["sources"].append("CSV: заказ → счёт" if (inv_id and not pid) else "CSV: заказ → платёж")
 
-        # Step 1: Resolve invoice if order is bound to an invoice without a direct payment_id
-        if inv_id and not pid:
+        batch_fn = getattr(self.mcp, "batch", None)
+        mcp_scope = batch_fn() if callable(batch_fn) else nullcontext()
+
+        with mcp_scope:
+            # Step 1: Resolve invoice if order is bound to an invoice without a direct payment_id
+            if inv_id and not pid:
+                try:
+                    inv_raw = self.mcp.get_invoice(inv_id)
+                    if inv_raw.get("id") != inv_id or inv_raw.get("test") is False:
+                        raise ValueError("Ответ не соответствует тестовому счёту.")
+                    inv_status = inv_raw.get("status")
+                    if inv_status not in INVOICE_STATUSES:
+                        raise ValueError("Неизвестный статус счёта.")
+                    inv_info: dict = {"status": inv_status}
+                    if "amount" in inv_raw:
+                        inv_val, inv_cur = money(inv_raw)
+                        inv_info["amount"] = inv_val
+                        inv_info["currency"] = inv_cur
+                    result["invoice"] = inv_info
+                    result["sources"].append(self._source_label("get_invoice"))
+                    linked_pid = inv_raw.get("payment_id")
+                    if isinstance(linked_pid, str) and linked_pid:
+                        pid = linked_pid
+                except (RuntimeError, ValueError, InvalidOperation, KeyError, TypeError, AttributeError):
+                    return dict(
+                        result,
+                        verdict="unverified",
+                        conclusion="Не удалось подтвердить статус выставленного счёта.",
+                        next_step="Проверьте доступ к тестовому магазину и наличие инструмента get_invoice, затем повторите проверку.",
+                        draft=greeting + "Пока не удалось автоматически подтвердить статус счёта. Передадим обращение специалисту для ручной сверки.",
+                    )
+
+                if not pid:
+                    inv_state_label = INVOICE_STATUSES[result["invoice"]["status"]]
+                    inv_amount_str = (
+                        f"{result['invoice']['amount']} {result['invoice']['currency']}"
+                        if "amount" in result["invoice"]
+                        else None
+                    )
+                    amount_part = f" на сумму {inv_amount_str}" if inv_amount_str else ""
+                    conclusion = f"По заказу выставлен счёт{amount_part}: {inv_state_label}; связанный платёж пока не создан."
+                    next_step = (
+                        "Счёт ещё не оплачен в ЮKassa. Проверьте срок действия счёта; если покупатель утверждает, что оплатил, уточните чек или способ оплаты."
+                        if result["invoice"]["status"] == "pending"
+                        else "Счёт отменён или истёк без оплаты. При необходимости выставьте покупателю новый счёт в системе магазина."
+                    )
+                    template = (
+                        greeting
+                        + f"По данным платёжной системы, счёт по вашему заказу{amount_part} {inv_state_label}, поступление оплаты по нему не зафиксировано."
+                    )
+                    allowed_nums = {result["invoice"]["amount"]} if "amount" in result["invoice"] else set()
+                    draft, draft_src = self._finalize_draft(
+                        llm_state=result["llm"],
+                        tone=tone,
+                        template_draft=template,
+                        facts=[conclusion],
+                        constraints=[],
+                        allowed_numbers=allowed_nums,
+                        forbidden_phrases=("оплата прошла", "успешно оплачен", "возврат оформлен"),
+                    )
+                    return dict(
+                        result,
+                        verdict="confirmed",
+                        draft_source=draft_src,
+                        conclusion=conclusion,
+                        next_step=next_step,
+                        draft=draft,
+                    )
+
+            # Step 2: Fetch primary payment via MCP get_payment
             try:
-                inv_raw = self.mcp.get_invoice(inv_id)
-                if inv_raw.get("id") != inv_id or inv_raw.get("test") is False:
-                    raise ValueError("Ответ не соответствует тестовому счёту.")
-                inv_status = inv_raw.get("status")
-                if inv_status not in INVOICE_STATUSES:
-                    raise ValueError("Неизвестный статус счёта.")
-                inv_info: dict = {"status": inv_status}
-                if "amount" in inv_raw:
-                    inv_val, inv_cur = money(inv_raw)
-                    inv_info["amount"] = inv_val
-                    inv_info["currency"] = inv_cur
-                result["invoice"] = inv_info
-                result["sources"].append(self._source_label("get_invoice"))
-                linked_pid = inv_raw.get("payment_id")
-                if isinstance(linked_pid, str) and linked_pid:
-                    pid = linked_pid
-            except (RuntimeError, ValueError, InvalidOperation, KeyError, TypeError, AttributeError):
+                raw = self.mcp.get_payment(pid)
+                if raw.get("id") != pid or raw.get("test") is False:
+                    raise ValueError("Ответ не соответствует тестовой операции.")
+                payment = flatten(raw, STATUSES)
+            except (RuntimeError, ValueError, InvalidOperation, KeyError, TypeError):
                 return dict(
                     result,
                     verdict="unverified",
-                    conclusion="Не удалось подтвердить статус выставленного счёта.",
-                    next_step="Проверьте доступ к тестовому магазину и наличие инструмента get_invoice, затем повторите проверку.",
-                    draft=greeting + "Пока не удалось автоматически подтвердить статус счёта. Передадим обращение специалисту для ручной сверки.",
+                    conclusion="Не удалось подтвердить статус платежа.",
+                    next_step="Проверьте доступ к тестовому магазину и повторите запрос. Не сообщайте покупателю неподтверждённый статус.",
+                    draft=greeting + "Пока не удалось подтвердить статус операции в платёжной системе. Передадим обращение на ручную проверку.",
                 )
 
-            if not pid:
-                inv_state_label = INVOICE_STATUSES[result["invoice"]["status"]]
-                inv_amount_str = (
-                    f"{result['invoice']['amount']} {result['invoice']['currency']}"
-                    if "amount" in result["invoice"]
-                    else None
+            result["payment"] = payment
+            result["sources"].append(self._source_label("get_payment"))
+            status = payment["status"]
+            amount = f"{payment['amount']} {payment['currency']}"
+            allowed_numbers: set[str] = {payment["amount"]}
+            statement = f"По данным платёжной системы, платёж на {amount} {STATUSES[status]}."
+
+            amount_mismatch = bool(order_amount and Decimal(order_amount) != Decimal(payment["amount"]))
+            if order_amount:
+                allowed_numbers.add(order_amount)
+
+            # Duplicate charge claim: check nearby same-amount payments via get_payments, never claim absence with certainty
+            if intent == "duplicate":
+                nearby, checked_list = self._find_nearby_same_amount_payments(
+                    primary_id=pid, payment=payment, before_minutes=30, after_minutes=30, active_only=True
                 )
-                amount_part = f" на сумму {inv_amount_str}" if inv_amount_str else ""
-                conclusion = f"По заказу выставлен счёт{amount_part}: {inv_state_label}; связанный платёж пока не создан."
-                next_step = (
-                    "Счёт ещё не оплачен в ЮKassa. Проверьте срок действия счёта; если покупатель утверждает, что оплатил, уточните чек или способ оплаты."
-                    if result["invoice"]["status"] == "pending"
-                    else "Счёт отменён или истёк без оплаты. При необходимости выставьте покупателю новый счёт в системе магазина."
-                )
-                template = (
-                    greeting
-                    + f"По данным платёжной системы, счёт по вашему заказу{amount_part} {inv_state_label}, поступление оплаты по нему не зафиксировано."
-                )
-                allowed_nums = {result["invoice"]["amount"]} if "amount" in result["invoice"] else set()
+                if checked_list:
+                    result["sources"].append(self._source_label("get_payments"))
+                if nearby:
+                    count_str = str(len(nearby))
+                    allowed_numbers.add(count_str)
+                    conclusion = (
+                        f"Помимо привязанного платежа ({amount}, {STATUSES[status]}), "
+                        f"в интервале ±30 минут в ЮKassa найдено ещё активных операций на ту же сумму: {count_str}."
+                    )
+                    next_step = (
+                        "Сверьте найденную соседнюю операцию в личном кабинете ЮKassa по времени и оформите возврат дубля при подтверждении. "
+                        "Не запрашивайте у покупателя полный номер карты или коды СМС."
+                    )
+                    template = (
+                        greeting
+                        + statement
+                        + " Мы также видим в платёжной системе дополнительную операцию на эту сумму в близкое время и передали её специалисту для сверки."
+                    )
+                    verdict = "mismatch"
+                    facts = [
+                        statement,
+                        f"В близкое время в платёжной системе зафиксирована ещё {count_str} операция на сумму {amount}, специалист проверит её для урегулирования.",
+                    ]
+                else:
+                    conclusion = f"Найден один привязанный платёж ({amount}, {STATUSES[status]}); повторное списание не подтверждено."
+                    next_step = (
+                        "Проверьте возможную вторую операцию в личном кабинете ЮKassa по дате и сумме. "
+                        "Не запрашивайте у покупателя полный номер карты или коды подтверждения."
+                    )
+                    template = (
+                        greeting
+                        + statement
+                        + " Чтобы проверить возможное повторное списание, уточните дату и время второй операции из банковского уведомления."
+                    )
+                    verdict = "incomplete"
+                    facts = [
+                        statement,
+                        "К заказу привязан один платёж; для проверки второй операции уточните дату и время списания из уведомления банка.",
+                    ]
                 draft, draft_src = self._finalize_draft(
                     llm_state=result["llm"],
                     tone=tone,
                     template_draft=template,
-                    facts=[conclusion],
-                    constraints=[
-                        "Не утверждайте, что оплата прошла.",
-                        "Не обещайте возврат средств.",
-                    ],
-                    allowed_numbers=allowed_nums,
-                    forbidden_phrases=("оплата прошла", "успешно оплачен", "возврат оформлен"),
+                    facts=facts,
+                    constraints=[],
+                    allowed_numbers=allowed_numbers,
+                    forbidden_phrases=("второго списания не было", "повторного списания нет", "только один раз"),
                 )
                 return dict(
                     result,
-                    verdict="confirmed",
+                    verdict=verdict,
                     draft_source=draft_src,
                     conclusion=conclusion,
                     next_step=next_step,
                     draft=draft,
                 )
 
-        # Step 2: Fetch primary payment via MCP get_payment
-        try:
-            raw = self.mcp.get_payment(pid)
-            if raw.get("id") != pid or raw.get("test") is False:
-                raise ValueError("Ответ не соответствует тестовой операции.")
-            payment = flatten(raw, STATUSES)
-        except (RuntimeError, ValueError, InvalidOperation, KeyError, TypeError):
-            return dict(
-                result,
-                verdict="unverified",
-                conclusion="Не удалось подтвердить статус платежа.",
-                next_step="Проверьте доступ к тестовому магазину и повторите запрос. Не сообщайте покупателю неподтверждённый статус.",
-                draft=greeting + "Пока не удалось подтвердить статус операции в платёжной системе. Передадим обращение на ручную проверку.",
-            )
+            # Optional Step 3: Fetch refunds when requested by plan
+            refund_summary = ""
+            refund_step_note = ""
+            refund_ids: list[str] = []
+            forbidden_for_draft: list[str] = []
+            if status != "succeeded":
+                forbidden_for_draft.extend(["оплата прошла успешно", "платёж успешен"])
+            if status == "succeeded":
+                forbidden_for_draft.extend(["повторите оплату", "оплатите повторно", "оплатить заново"])
 
-        result["payment"] = payment
-        result["sources"].append(self._source_label("get_payment"))
-        status = payment["status"]
-        amount = f"{payment['amount']} {payment['currency']}"
-        allowed_numbers: set[str] = {payment["amount"]}
-        statement = f"По данным платёжной системы, платёж на {amount} {STATUSES[status]}."
-
-        # Check order vs payment amount/status discrepancies when CRM metadata is present
-        amount_mismatch = bool(order_amount and Decimal(order_amount) != Decimal(payment["amount"]))
-        if order_amount:
-            allowed_numbers.add(order_amount)
-
-        # Duplicate charge claim: never assert absence of a second payment from a single mapped ID
-        if intent == "duplicate":
-            conclusion = f"Найден один привязанный платёж ({amount}, {STATUSES[status]}); второе списание по таблице заказов не подтверждено."
-            next_step = (
-                "Проверьте возможную вторую операцию в личном кабинете ЮKassa по дате и сумме. "
-                "Не запрашивайте у покупателя полный номер карты или коды подтверждения."
-            )
-            template = (
-                greeting
-                + statement
-                + " Чтобы проверить возможное повторное списание, уточните дату и время второй операции из банковского уведомления."
-            )
-            draft, draft_src = self._finalize_draft(
-                llm_state=result["llm"],
-                tone=tone,
-                template_draft=template,
-                facts=[
-                    statement,
-                    "В таблице заказов к этому заказу привязан один платёж; для проверки второго списания нужны дата и время второй операции.",
-                ],
-                constraints=[
-                    "Запрещено утверждать, что второго списания точно не было.",
-                    "Запрещено просить номер карты.",
-                ],
-                allowed_numbers=allowed_numbers,
-                forbidden_phrases=("второго списания не было", "повторного списания нет", "только один раз"),
-            )
-            return dict(
-                result,
-                verdict="incomplete",
-                draft_source=draft_src,
-                conclusion=conclusion,
-                next_step=next_step,
-                draft=draft,
-            )
-
-        # Optional Step 3: Fetch refunds when requested by plan
-        refund_summary = ""
-        refund_step_note = ""
-        forbidden_for_draft: list[str] = []
-        if status != "succeeded":
-            forbidden_for_draft.extend(["оплата прошла успешно", "платёж успешен"])
-        if status == "succeeded":
-            forbidden_for_draft.extend(["повторите оплату", "оплатите повторно", "оплатить заново"])
-
-        if "refunds" in checks:
-            try:
-                rows = self.mcp.list_refunds(pid)
-                ids: set[str] = set()
-                for r in rows:
-                    if not r.get("id") or r["id"] in ids or r.get("payment_id") != pid or r.get("test") is False:
-                        raise ValueError("Некорректная привязка возврата.")
-                    ids.add(r["id"])
-                refunds = [flatten(r, REFUND_STATES) for r in rows]
-                if any(r["currency"] != payment["currency"] for r in refunds):
-                    raise ValueError("Разные валюты.")
-                total = sum((Decimal(r["amount"]) for r in refunds if r["status"] == "succeeded"), Decimal(0))
-                if total > Decimal(payment["amount"]):
-                    raise ValueError("Сумма возврата превышает платёж.")
-                result["refunds"] = refunds
-                result["sources"].append(self._source_label("список возвратов"))
-            except (RuntimeError, ValueError, InvalidOperation, KeyError, TypeError):
-                return dict(
-                    result,
-                    verdict="incomplete",
-                    conclusion="Статус платежа известен, но возвраты не подтверждены.",
-                    next_step="Проверьте возвраты вручную в личном кабинете ЮKassa; не сообщайте сумму и сроки возврата без подтверждения.",
-                    draft=greeting + statement + " Данные по возврату сейчас уточняются, проверим их вручную.",
-                )
-
-            pending_total = sum((Decimal(r["amount"]) for r in refunds if r["status"] == "pending"), Decimal(0))
-            for r in refunds:
-                allowed_numbers.add(r["amount"])
-            if total > 0:
-                total_str = format(total, ".2f")
-                allowed_numbers.add(total_str)
-                remaining = Decimal(payment["amount"]) - total
-                remaining_str = format(remaining, ".2f")
-                if remaining > 0:
-                    allowed_numbers.add(remaining_str)
-                    refund_summary = (
-                        f"По платежу уже выполнен частичный возврат на сумму {total_str} {payment['currency']} "
-                        f"(остаток по платежу {remaining_str} {payment['currency']})."
-                    )
-                    short_refund = f"Частичный возврат: {total_str} {payment['currency']}."
-                else:
-                    refund_summary = f"По платежу уже выполнен полный возврат на сумму {total_str} {payment['currency']}."
-                    short_refund = f"Полный возврат: {total_str} {payment['currency']}."
-                refund_step_note = "Проверьте возвращённые позиции в заказе и черновик. Не обещайте точную дату зачисления банком."
-            elif pending_total > 0:
-                pending_str = format(pending_total, ".2f")
-                allowed_numbers.add(pending_str)
-                short_refund = f"Возврат на {pending_str} {payment['currency']} обрабатывается; завершённого возврата пока нет."
-                refund_summary = short_refund
-                refund_step_note = "Дождитесь перехода возврата в статус succeeded; не сообщайте, что деньги уже отправлены."
-                forbidden_for_draft.append("возврат завершён")
-            else:
-                short_refund = "Завершённый возврат не найден."
-                refund_summary = short_refund
-                if order_status == "refunded":
-                    result["verdict"] = "mismatch"
-                    refund_step_note = (
-                        "Расхождение систем: в магазине заказ отмечен как возвращённый, но в ЮKassa возвратов по этому платежу нет. "
-                        "Проверьте, была ли отправлена команда возврата в платёжный шлюз."
-                    )
-                else:
-                    refund_step_note = "В ЮKassa возвраты по платежу отсутствуют. Уточните статус заявки на возврат в системе магазина."
-                forbidden_for_draft.extend(["возврат выполнен", "деньги возвращены", "оформили возврат"])
-
-        # Optional Step 4: Fetch 54-FZ fiscal receipts when requested by plan
-        receipt_summary = ""
-        receipt_step_note = ""
-        if "receipts" in checks:
-            receipt_fn = getattr(self.mcp, "list_receipts", None)
-            if not callable(receipt_fn):
-                result["verdict"] = "incomplete"
-                receipt_summary = "Статус фискального чека не удалось проверить автоматически."
-                receipt_step_note = "Инструмент get_receipts недоступен; проверьте чек в разделе «Онлайн-касса» личного кабинета."
-                forbidden_for_draft.extend(["чек сформирован", "чек зарегистрирован"])
-            else:
+            if "refunds" in checks:
                 try:
-                    raw_receipts = receipt_fn(payment_id=pid)
-                    receipts = [flatten_receipt(item) for item in raw_receipts]
-                    result["receipts"] = receipts
-                    result["sources"].append(self._source_label("get_receipts"))
-                    if receipts:
-                        target_kind = "refund" if "refunds" in checks and any(r["type"] == "refund" for r in receipts) else None
-                        relevant = [r for r in receipts if target_kind is None or r["type"] == target_kind]
-                        parts_desc = []
-                        for rcpt in relevant:
-                            kind_label = RECEIPT_KINDS[rcpt["type"]]
-                            state_label = RECEIPT_STATES[rcpt["status"]]
-                            fdn = rcpt.get("fiscal_document_number")
-                            if fdn:
-                                allowed_numbers.add(fdn)
-                                parts_desc.append(f"чек {kind_label} {state_label} (ФД №{fdn})")
-                            else:
-                                parts_desc.append(f"чек {kind_label} {state_label}")
-                        receipt_summary = "Фискализация 54-ФЗ: " + "; ".join(parts_desc) + "."
-                        if any(r["status"] == "canceled" for r in relevant):
-                            result["verdict"] = "mismatch"
-                            receipt_step_note = "Регистрация чека завершилась ошибкой (canceled): передайте инцидент для повторной фискализации через онлайн-кассу."
-                        elif any(r["status"] == "pending" for r in relevant):
-                            receipt_step_note = "Чек ещё обрабатывается онлайн-кассой (pending); проверьте регистрацию повторно позже."
-                        else:
-                            receipt_step_note = "Фискальный чек зарегистрирован; при необходимости передайте покупателю реквизиты чека."
+                    rows = self.mcp.list_refunds(pid)
+                    ids: set[str] = set()
+                    for r in rows:
+                        if not r.get("id") or r["id"] in ids or r.get("payment_id") != pid or r.get("test") is False:
+                            raise ValueError("Некорректная привязка возврата.")
+                        ids.add(r["id"])
+                        refund_ids.append(str(r["id"]))
+                    refunds = [flatten(r, REFUND_STATES) for r in rows]
+                    if any(r["currency"] != payment["currency"] for r in refunds):
+                        raise ValueError("Разные валюты.")
+                    total = sum((Decimal(r["amount"]) for r in refunds if r["status"] == "succeeded"), Decimal(0))
+                    if total > Decimal(payment["amount"]):
+                        raise ValueError("Сумма возврата превышает платёж.")
+                    result["refunds"] = refunds
+                    result["sources"].append(self._source_label("список возвратов"))
+                except (RuntimeError, ValueError, InvalidOperation, KeyError, TypeError):
+                    return dict(
+                        result,
+                        verdict="incomplete",
+                        conclusion="Статус платежа известен, но возвраты не подтверждены.",
+                        next_step="Проверьте возвраты вручную в личном кабинете ЮKassa; не сообщайте сумму и сроки возврата без подтверждения.",
+                        draft=greeting + statement + " Данные по возврату сейчас уточняются, проверим их вручную.",
+                    )
+
+                pending_total = sum((Decimal(r["amount"]) for r in refunds if r["status"] == "pending"), Decimal(0))
+                for r in refunds:
+                    allowed_numbers.add(r["amount"])
+                if total > 0:
+                    total_str = format(total, ".2f")
+                    allowed_numbers.add(total_str)
+                    remaining = Decimal(payment["amount"]) - total
+                    remaining_str = format(remaining, ".2f")
+                    if remaining > 0:
+                        allowed_numbers.add(remaining_str)
+                        refund_summary = (
+                            f"По платежу уже выполнен частичный возврат на сумму {total_str} {payment['currency']} "
+                            f"(остаток по платежу {remaining_str} {payment['currency']})."
+                        )
+                        short_refund = f"Частичный возврат: {total_str} {payment['currency']}."
                     else:
-                        receipt_summary = "Зарегистрированные чеки 54-ФЗ по этому платежу в ЮKassa не найдены."
-                        receipt_step_note = "Проверьте настройки раздела «Онлайн-касса» или внешнюю кассовую систему магазина."
-                        forbidden_for_draft.extend(["чек зарегистрирован", "чек отправлен"])
-                except (RuntimeError, ValueError, KeyError, TypeError):
+                        refund_summary = f"По платежу уже выполнен полный возврат на сумму {total_str} {payment['currency']}."
+                        short_refund = f"Полный возврат: {total_str} {payment['currency']}."
+                    refund_step_note = "Проверьте возвращённые позиции в заказе и черновик. Не обещайте точную дату зачисления банком."
+                elif pending_total > 0:
+                    pending_str = format(pending_total, ".2f")
+                    allowed_numbers.add(pending_str)
+                    short_refund = f"Возврат на {pending_str} {payment['currency']} обрабатывается; завершённого возврата пока нет."
+                    refund_summary = short_refund
+                    refund_step_note = "Дождитесь перехода возврата в статус succeeded; не сообщайте, что деньги уже отправлены."
+                    forbidden_for_draft.append("возврат завершён")
+                else:
+                    short_refund = "Завершённый возврат не найден."
+                    refund_summary = short_refund
+                    if order_status == "refunded":
+                        result["verdict"] = "mismatch"
+                        refund_step_note = (
+                            "Расхождение систем: в магазине заказ отмечен как возвращённый, но в ЮKassa возвратов по этому платежу нет. "
+                            "Проверьте, была ли отправлена команда возврата в платёжный шлюз."
+                        )
+                    else:
+                        refund_step_note = "В ЮKassa возвраты по платежу отсутствуют. Уточните статус заявки на возврат в системе магазина."
+                    forbidden_for_draft.extend(["возврат выполнен", "деньги возвращены", "оформили возврат"])
+
+            # Optional Step 4: Fetch 54-FZ fiscal receipts (by payment_id and, when relevant, by refund_id)
+            receipt_summary = ""
+            receipt_step_note = ""
+            if "receipts" in checks:
+                receipt_fn = getattr(self.mcp, "list_receipts", None)
+                if not callable(receipt_fn):
                     result["verdict"] = "incomplete"
-                    receipt_summary = "Статус фискального чека не подтверждён."
-                    receipt_step_note = "Не удалось получить список чеков из MCP ЮKassa; проверьте раздел «Онлайн-касса» вручную."
-                    forbidden_for_draft.extend(["чек зарегистрирован", "чек сформирован"])
+                    receipt_summary = "Статус фискального чека не удалось проверить автоматически."
+                    receipt_step_note = "Инструмент get_receipts недоступен; проверьте чек в разделе «Онлайн-касса» личного кабинета."
+                    forbidden_for_draft.extend(["чек сформирован", "чек зарегистрирован"])
+                else:
+                    try:
+                        collected_raw: list[dict] = []
+                        seen_receipt_ids: set[str] = set()
+                        for item in receipt_fn(payment_id=pid):
+                            rid_key = item.get("id")
+                            if rid_key:
+                                seen_receipt_ids.add(str(rid_key))
+                            collected_raw.append(item)
+                        # In YooKassa MCP get_receipts accepts either payment_id OR refund_id;
+                        # query refund_ids so refund receipts are never missed.
+                        covered_refund_ids = {str(item.get("refund_id")) for item in collected_raw if item.get("refund_id")}
+                        for rid in refund_ids[:5]:
+                            if rid in covered_refund_ids:
+                                continue
+                            for item in receipt_fn(refund_id=rid):
+                                rid_key = item.get("id")
+                                if rid_key and str(rid_key) in seen_receipt_ids:
+                                    continue
+                                if rid_key:
+                                    seen_receipt_ids.add(str(rid_key))
+                                collected_raw.append(item)
+
+                        receipts = [flatten_receipt(item) for item in collected_raw]
+                        result["receipts"] = receipts
+                        result["sources"].append(self._source_label("get_receipts"))
+                        if receipts:
+                            target_kind = "refund" if "refunds" in checks and any(r["type"] == "refund" for r in receipts) else None
+                            relevant = [r for r in receipts if target_kind is None or r["type"] == target_kind]
+                            parts_desc = []
+                            for rcpt in relevant:
+                                kind_label = RECEIPT_KINDS[rcpt["type"]]
+                                state_label = RECEIPT_STATES[rcpt["status"]]
+                                fdn = rcpt.get("fiscal_document_number")
+                                if fdn:
+                                    allowed_numbers.add(fdn)
+                                    parts_desc.append(f"чек {kind_label} {state_label} (ФД №{fdn})")
+                                else:
+                                    parts_desc.append(f"чек {kind_label} {state_label}")
+                            receipt_summary = "Фискализация 54-ФЗ: " + "; ".join(parts_desc) + "."
+                            if any(r["status"] == "canceled" for r in relevant):
+                                result["verdict"] = "mismatch"
+                                receipt_step_note = "Регистрация чека завершилась ошибкой (canceled): передайте инцидент для повторной фискализации через онлайн-кассу."
+                            elif any(r["status"] == "pending" for r in relevant):
+                                receipt_step_note = "Чек ещё обрабатывается онлайн-кассой (pending); проверьте регистрацию повторно позже."
+                            else:
+                                receipt_step_note = "Фискальный чек зарегистрирован; при необходимости передайте покупателю реквизиты чека."
+                        else:
+                            receipt_summary = "Зарегистрированные чеки 54-ФЗ по этому платежу в ЮKassa не найдены."
+                            receipt_step_note = "Проверьте настройки раздела «Онлайн-касса» или внешнюю кассовую систему магазина."
+                            forbidden_for_draft.extend(["чек зарегистрирован", "чек отправлен"])
+                    except (RuntimeError, ValueError, KeyError, TypeError):
+                        result["verdict"] = "incomplete"
+                        receipt_summary = "Статус фискального чека не подтверждён."
+                        receipt_step_note = "Не удалось получить список чеков из MCP ЮKassa; проверьте раздел «Онлайн-касса» вручную."
+                        forbidden_for_draft.extend(["чек зарегистрирован", "чек сформирован"])
+
+            # Autonomous Step 5: If bound payment is canceled on a payment inquiry, check nearby retry payments
+            retry_matches: list[dict] | None = None
+            if intent == "payment" and status == "canceled":
+                found_retries, checked_retries = self._find_nearby_same_amount_payments(
+                    primary_id=pid, payment=payment, before_minutes=15, after_minutes=60, active_only=True
+                )
+                if checked_retries and found_retries:
+                    retry_matches = found_retries
+                    result["sources"].append(self._source_label("get_payments"))
 
         # Compose reconciliation conclusion, operator next step, and customer draft
         facts_for_llm = [statement]
@@ -773,10 +899,7 @@ class Desk:
                 tone=tone,
                 template_draft=template,
                 facts=facts_for_llm,
-                constraints=[
-                    "Не обещайте конкретную дату или срок зачисления средств банком.",
-                    "Указывайте только подтверждённые суммы из фактов.",
-                ],
+                constraints=[],
                 allowed_numbers=allowed_numbers,
                 forbidden_phrases=tuple(forbidden_for_draft),
             )
@@ -793,9 +916,7 @@ class Desk:
                 tone=tone,
                 template_draft=template,
                 facts=facts_for_llm,
-                constraints=[
-                    "Не придумывайте номер фискального документа, если его нет в фактах.",
-                ],
+                constraints=[],
                 allowed_numbers=allowed_numbers,
                 forbidden_phrases=tuple(forbidden_for_draft),
             )
@@ -843,15 +964,27 @@ class Desk:
         elif status == "canceled":
             reason = payment.get("cancellation_reason")
             if reason and reason in CANCELLATION_HINTS:
-                step_parts.append(f"Причина отмены в ЮKassa: {CANCELLATION_HINTS[reason]}.")
-            if order_status == "paid":
+                step_parts.append(f"Причина отмены привязанного платежа: {CANCELLATION_HINTS[reason]}.")
+            if retry_matches:
+                result["verdict"] = "mismatch"
+                retry_state = STATUSES[retry_matches[0]["status"]]
+                conclusion_parts.append(
+                    f"В близком интервале времени найден другой платёж на {amount} ({retry_state}) — возможна успешная повторная оплата."
+                )
+                step_parts.append(
+                    "Не просите повторную оплату: проверьте в личном кабинете ЮKassa соседнюю успешную операцию на ту же сумму и привяжите её к заказу."
+                )
+                forbidden_for_draft = [p for p in forbidden_for_draft if p not in ("оплата прошла успешно", "платёж успешен")]
+                facts_for_llm.append(
+                    f"Привязанная попытка оплаты была отменена, но в близкое время зафиксирован другой платёж на {amount} ({retry_state}); специалист проверит его привязку к заказу."
+                )
+            elif order_status == "paid":
                 result["verdict"] = "mismatch"
                 conclusion_parts.append("Расхождение систем: в магазине заказ отмечен оплаченным при отменённом платеже.")
                 step_parts.append("Проверьте, не прошла ли оплата по другой операции, прежде чем отменять заказ.")
             else:
                 step_parts.append("Платёж отменён в ЮKassa; сверьте актуальный статус заказа перед предложением новой оплаты.")
         else:
-            # status == "pending"
             if order_status == "paid":
                 result["verdict"] = "mismatch"
             step_parts.append("Платёж ещё ожидает завершения: сверьте актуальный статус заказа и не просите повторить оплату без проверки.")
@@ -867,21 +1000,19 @@ class Desk:
 
         conclusion = " ".join(conclusion_parts)
         next_step = " ".join(step_parts)
-        tail = (
-            "Повторная оплата не требуется — мы сверим и обновим статус заказа в системе магазина."
-            if status == "succeeded" and order_status in {"unpaid", "canceled"}
-            else "Статус заказа при необходимости проверим отдельно."
-        )
+        if status == "succeeded" and order_status in {"unpaid", "canceled"}:
+            tail = "Повторная оплата не требуется — мы сверим и обновим статус заказа в системе магазина."
+        elif retry_matches:
+            tail = "Мы видим в системе ещё одну операцию на эту сумму и проверим её привязку к вашему заказу."
+        else:
+            tail = "Статус заказа при необходимости проверим отдельно."
         template = greeting + statement + " " + tail + (f" {receipt_summary}" if receipt_summary else "")
         draft, draft_src = self._finalize_draft(
             llm_state=result["llm"],
             tone=tone,
             template_draft=template,
             facts=facts_for_llm,
-            constraints=[
-                "Не выдумывайте сроки, причины и новые суммы.",
-                "Опирайтесь строго на статус операции из фактов.",
-            ],
+            constraints=[],
             allowed_numbers=allowed_numbers,
             forbidden_phrases=tuple(forbidden_for_draft),
         )

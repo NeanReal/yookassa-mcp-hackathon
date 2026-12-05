@@ -51,6 +51,45 @@ class DeskTest(unittest.TestCase):
         self.assertIsNone(r["payment"])
         self.assertIn("Демо-данные: get_invoice", r["sources"])
 
+    def test_canceled_payment_autonomously_finds_retry_via_get_payments(self):
+        r = demo().analyze("DEMO-1046", "Первая оплата отменилась, я оплатил со второй попытки, заказ отменён!")
+        self.assertEqual(r["payment"]["status"], "canceled")
+        self.assertEqual(r["verdict"], "mismatch")
+        self.assertIn("Демо-данные: get_payments", r["sources"])
+        self.assertIn("1990.00 RUB", r["conclusion"])
+
+    def test_duplicate_claim_finds_nearby_second_charge_when_present(self):
+        d = Desk(
+            {"DUP-1": {"payment_id": "77777777-7777-4777-8777-777777777777"}},
+            DemoMCP(),
+            None,
+            "demo",
+        )
+        with patch.object(
+            d.mcp,
+            "list_payments",
+            return_value=[
+                {
+                    "id": "77777777-7777-4777-8777-777777777777",
+                    "status": "succeeded",
+                    "test": True,
+                    "amount": {"value": "1990.00", "currency": "RUB"},
+                    "created_at": "2026-12-05T12:14:00.000Z",
+                },
+                {
+                    "id": "88888888-8888-4888-8888-888888888888",
+                    "status": "succeeded",
+                    "test": True,
+                    "amount": {"value": "1990.00", "currency": "RUB"},
+                    "created_at": "2026-12-05T12:16:00.000Z",
+                },
+            ],
+        ):
+            r = d.analyze("DUP-1", "Списали деньги два раза!")
+        self.assertEqual(r["verdict"], "mismatch")
+        self.assertIn("Демо-данные: get_payments", r["sources"])
+        self.assertIn("найдено ещё активных операций на ту же сумму: 1", r["conclusion"])
+
     def test_invoice_resolves_linked_payment_when_paid(self):
         d = demo()
         with patch.object(
@@ -195,7 +234,7 @@ class DeskTest(unittest.TestCase):
         self.assertEqual(c.get("/health").json()["mode"], "demo")
         self.assertEqual(
             c.get("/api/config").json()["orders"],
-            ["DEMO-1042", "DEMO-1043", "DEMO-1044", "DEMO-1045"],
+            ["DEMO-1042", "DEMO-1043", "DEMO-1044", "DEMO-1045", "DEMO-1046"],
         )
         r = c.post("/api/analyze", json={"order_id": "DEMO-1043", "question": "Где возврат?"})
         self.assertEqual(r.json()["refunds"][0]["amount"], "900.00")
