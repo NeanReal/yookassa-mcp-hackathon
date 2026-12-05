@@ -16,8 +16,8 @@ from mcp.client.streamable_http import streamable_http_client
 
 DEFAULT_MCP_URL = "https://mcp.yookassa.ru"
 PAYMENT_TOOL = "get_payment"
-REFUNDS_TOOL = "get_refunds_list"
-_READ_TOOLS = frozenset({PAYMENT_TOOL, REFUNDS_TOOL})
+REFUNDS_TOOLS = ("get_refunds_list", "get_refunds")
+_READ_TOOLS = frozenset((PAYMENT_TOOL, *REFUNDS_TOOLS))
 _PAYMENT_STATUSES = frozenset({"pending", "waiting_for_capture", "succeeded", "canceled"})
 _REFUND_STATUSES = frozenset({"pending", "succeeded", "canceled"})
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}\Z")
@@ -38,7 +38,7 @@ class YooKassaMCP:
     If the server supplies a flag, anything other than boolean true is rejected.
     """
 
-    def __init__(self, url: str, token: str):
+    def __init__(self, url: str, token: str, *, proxy: str | None = None):
         try:
             parts = urlsplit(url)
             trusted = (
@@ -55,7 +55,15 @@ class YooKassaMCP:
         if not isinstance(token, str) or not re.fullmatch(r"[!-~]{1,4096}", token):
             raise MCPError("Укажи токен MCP тестового магазина ЮKassa.")
         self._url = DEFAULT_MCP_URL
+        if proxy:
+            try:
+                proxy_parts = urlsplit(proxy)
+                if proxy_parts.scheme not in {"http", "https"} or not proxy_parts.hostname:
+                    raise ValueError
+            except ValueError:
+                raise MCPError("Укажи корректный адрес доверенного HTTPS-прокси.") from None
         self._token = token
+        self._proxy = proxy
 
     def discover(self) -> tuple[str, ...]:
         """Verify and return the intersection of server tools and the allowlist."""
@@ -77,13 +85,16 @@ class YooKassaMCP:
         return _normalize(data, _PAYMENT_STATUSES)
 
     async def _list_refunds(self, session: ClientSession, payment_id: str) -> list[dict]:
-        await self._require_tool(session, REFUNDS_TOOL)
+        names = await self._discover(session)
+        tool = next((name for name in REFUNDS_TOOLS if name in names), None)
+        if not tool:
+            raise MCPError("Инструмент чтения возвратов недоступен в MCP ЮKassa.")
         args: dict = {"payment_id": payment_id, "limit": 100}
         refunds: list[dict] = []
         seen_cursors: set[str] = set()
         seen_ids: set[str] = set()
         for _ in range(10):
-            data = await self._call(session, REFUNDS_TOOL, args)
+            data = await self._call(session, tool, args)
             rows = data.get("items")
             if not isinstance(rows, list) or len(rows) > 100:
                 raise MCPError("Некорректный список возвратов MCP.")
@@ -152,6 +163,7 @@ class YooKassaMCP:
                 headers={"Authorization": f"Bearer {self._token}"},
                 follow_redirects=False,
                 trust_env=False,
+                **({"proxy": self._proxy} if self._proxy else {}),
                 timeout=httpx.Timeout(8.0, connect=5.0),
             ) as http_client:
                 async with streamable_http_client(self._url, http_client=http_client) as (read, write, _):

@@ -28,7 +28,7 @@ def from_environment():
         token = os.getenv("YOOKASSA_MCP_TOKEN")
         if not token or not planner or not os.getenv("PAYDESK_ORDERS"):
             raise ValueError("Для sandbox нужны токен, LLM и отдельный CSV тестовых операций.")
-        mcp = YooKassaMCP("https://mcp.yookassa.ru", token)
+        mcp = YooKassaMCP("https://mcp.yookassa.ru", token, proxy=os.getenv("YOOKASSA_MCP_PROXY"))
     else:
         mcp = DemoMCP()
     return Desk(import_orders(path), mcp, planner, mode)

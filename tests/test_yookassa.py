@@ -97,6 +97,17 @@ class YooKassaProtocolTests(unittest.TestCase):
         ])
         self.assertEqual(mcp.methods.count("tools/list"), 1)
 
+    def test_accepts_refund_alias_advertised_by_test_shop(self):
+        mcp = MockMCP(lambda *_: structured({"items": [refund("R1")]}),
+                      tools=("get_payment", "get_refunds", "create_payment"))
+        with patch("paydesk.yookassa.httpx.AsyncClient", new=mcp.client):
+            self.assertEqual(self.adapter.list_refunds(PID), [refund("R1")])
+        self.assertEqual(mcp.calls, [("get_refunds", {"payment_id": PID, "limit": 100})])
+
+    def test_optional_proxy_rejects_invalid_scheme(self):
+        with self.assertRaises(MCPError):
+            YooKassaMCP(DEFAULT_MCP_URL, SECRET, proxy="file:///not-an-http-proxy")
+
     def test_rejects_production_payment_when_server_marks_it(self):
         for flag in (False, None, "true", 1):
             with self.subTest(flag=flag):

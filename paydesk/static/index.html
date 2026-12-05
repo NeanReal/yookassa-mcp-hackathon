@@ -64,7 +64,7 @@ async function config(){
 function display(data){
  const payment=data.payment&&typeof data.payment==="object"?data.payment:null;
  const refunds=Array.isArray(data.refunds)?data.refunds.filter(e=>e&&typeof e==="object"):[];
- const refundsChecked=Array.isArray(data.sources)&&data.sources.some(s=>typeof s==="string"&&s.includes("get_refunds_list"));
+ const refundsChecked=Array.isArray(data.sources)&&data.sources.some(s=>typeof s==="string"&&s.endsWith(": список возвратов"));
  const meta=[data.order_id,data.intent?intents[data.intent]||null:null,data.mode?modeText(data.mode):null,modelText(data.llm)].filter(Boolean);
  write("result-meta",meta.join(" · "));
  write("conclusion",data.conclusion||"Сводка не получена.");

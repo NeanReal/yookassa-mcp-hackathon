@@ -31,7 +31,7 @@ class SmokeTests(unittest.TestCase):
         desk=Mock()
         desk.analyze.side_effect=[
             {"llm":"used","intent":"payment","sources":["MCP: get_payment"]},
-            {"llm":"used","intent":"refund","sources":["MCP: get_refunds_list"]},
+            {"llm":"used","intent":"refund","sources":["MCP: список возвратов"]},
         ]
         params=SimpleNamespace(env_file=ENV_EXAMPLE, order="SAMPLE", refund_order="TESTREFUND")
         with patch.dict(os.environ,{"PAYDESK_MODE":"sandbox"},clear=True),patch("paydesk.smoke.from_environment",return_value=desk),redirect_stdout(StringIO()) as out:

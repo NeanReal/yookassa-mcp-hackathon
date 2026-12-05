@@ -50,7 +50,7 @@ def check_sandbox(args):
         return 2
     cases = [(args.order, "Какой статус оплаты по заказу?", "payment", "MCP: get_payment")]
     if args.refund_order:
-        cases.append((args.refund_order, "Найди возврат по заказу.", "refund", "MCP: get_refunds_list"))
+        cases.append((args.refund_order, "Найди возврат по заказу.", "refund", "MCP: список возвратов"))
     all_ok = True
     for order, question, expected_intent, source in cases:
         result = desk.analyze(order,question)

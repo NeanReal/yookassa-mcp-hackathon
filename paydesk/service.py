@@ -133,7 +133,7 @@ class Desk:
                 if total > Decimal(payment["amount"]):
                     raise ValueError("Сумма возврата превышает платёж.")
                 result["refunds"] = refunds
-                result["sources"].append("MCP: get_refunds_list" if self.mode == "sandbox" else "Демо-данные: get_refunds_list")
+                result["sources"].append("MCP: список возвратов" if self.mode == "sandbox" else "Демо-данные: список возвратов")
             except (RuntimeError, ValueError, InvalidOperation, KeyError, TypeError):
                 return dict(result, conclusion="Статус платежа известен, но возвраты не подтверждены.",
                             next_step="Проверьте возвраты вручную; не сообщайте сумму и сроки.",
