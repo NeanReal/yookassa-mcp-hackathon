@@ -1,5 +1,7 @@
 @echo off
 setlocal
+chcp 65001 >nul
+set "PYTHONUTF8=1"
 cd /d "%~dp0"
 if not exist ".env" (
   echo Missing .env file. Copy .env.sandbox.example to .env and configure settings first.
