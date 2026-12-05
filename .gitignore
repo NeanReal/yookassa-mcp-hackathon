@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+!.env.sandbox.example
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+local/
+.DS_Store
