@@ -103,7 +103,7 @@ class _RequestSafeguardsMiddleware:
         await self.app(scope, receive, send_with_headers)
 
 
-def _parse_allowed_hosts(mode: str, *, in_process_test: bool) -> list[str]:
+def _parse_allowed_hosts(mode: str, *, public_demo: bool = False, in_process_test: bool) -> list[str]:
     raw = os.getenv("PAYDESK_ALLOWED_HOSTS", "").strip()
     if raw:
         hosts = [h.strip() for h in raw.split(",") if h.strip()]
@@ -111,8 +111,10 @@ def _parse_allowed_hosts(mode: str, *, in_process_test: bool) -> list[str]:
             raise ValueError("Некорректный формат PAYDESK_ALLOWED_HOSTS.")
         if mode == "sandbox" and "*" in hosts:
             raise ValueError("Для режима sandbox запрещён шаблон '*': укажите доверенные хосты явно.")
+    elif public_demo and mode == "demo":
+        hosts = ["*"]
     else:
-        hosts = ["127.0.0.1", "localhost"]
+        hosts = ["127.0.0.1", "localhost", "::1", "[::1]"]
     if in_process_test and "testserver" not in hosts and "*" not in hosts:
         hosts.append("testserver")
     return hosts
@@ -162,7 +164,8 @@ def from_environment() -> Desk:
         mcp = YooKassaMCP(mcp_url, token, proxy=os.getenv("YOOKASSA_MCP_PROXY"))
     else:
         mcp = DemoMCP()
-    return Desk(import_orders(path), mcp, planner, mode, path if mode == "sandbox" else None)
+    initial_orders = {} if (mode == "sandbox" and not path.exists()) else import_orders(path)
+    return Desk(initial_orders, mcp, planner, mode, path if mode == "sandbox" else None)
 
 
 class Query(BaseModel):
@@ -183,7 +186,7 @@ def create_app(desk: Desk | None = None, store_name: str | None = None) -> FastA
         raise ValueError("PAYDESK_PUBLIC_DEMO разрешён только в режиме demo.")
 
     app = FastAPI(title="Платёжный разбор", docs_url=None, redoc_url=None, openapi_url=None)
-    allowed_hosts = _parse_allowed_hosts(desk.mode, in_process_test=in_process_test)
+    allowed_hosts = _parse_allowed_hosts(desk.mode, public_demo=public_demo, in_process_test=in_process_test)
     app.add_middleware(_RequestSafeguardsMiddleware)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
     name = store_name or os.getenv("PAYDESK_STORE_NAME", "Тестовый магазин")

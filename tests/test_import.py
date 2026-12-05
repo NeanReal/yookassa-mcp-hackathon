@@ -6,7 +6,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from paydesk.service import DemoMCP, Desk, import_orders
-from paydesk.web import create_app
+from paydesk.web import create_app, from_environment
 
 SAMPLE = "order_id,payment_id\nTEST-1,11111111-1111-4111-8111-111111111111\n"
 OTHER = "order_id;payment_id\nTEST-2;22222222-2222-4222-8222-222222222222\n"
@@ -116,6 +116,39 @@ class ImportTest(unittest.TestCase):
         with patch.dict(os.environ, {"PAYDESK_ALLOWED_HOSTS": "*"}):
             with self.assertRaisesRegex(ValueError, "sandbox"):
                 create_app(self.desk)
+
+    def test_public_demo_accepts_cloud_domain_without_explicit_allowed_hosts(self):
+        import os
+
+        demo_desk = Desk(import_orders(self.csv), DemoMCP(), None, "demo")
+        with patch.dict(os.environ, {"PAYDESK_PUBLIC_DEMO": "true"}, clear=False):
+            os.environ.pop("PAYDESK_ALLOWED_HOSTS", None)
+            pub = TestClient(create_app(demo_desk))
+            cfg = pub.get("/api/config", headers={"Host": "paydesk-demo.onrender.com"})
+            self.assertEqual(cfg.status_code, 200)
+            self.assertTrue(cfg.json()["public_demo"])
+
+    def test_sandbox_starts_cleanly_without_existing_orders_csv_and_creates_it_on_import(self):
+        import os
+
+        missing_csv = Path(self.temp.name) / "fresh_local" / "orders.csv"
+        env = {
+            "PAYDESK_MODE": "sandbox",
+            "YOOKASSA_TEST_SHOP_CONFIRMED": "true",
+            "YOOKASSA_MCP_TOKEN": "test_token_placeholder_123",
+            "PAYDESK_ORDERS": str(missing_csv),
+            "LLM_BASE_URL": "http://127.0.0.1:11434/v1",
+            "LLM_MODEL": "qwen2.5:3b",
+        }
+        with patch.dict(os.environ, env, clear=True):
+            fresh_desk = from_environment()
+            self.assertEqual(fresh_desk.snapshot_orders(), {})
+            client = TestClient(create_app(fresh_desk))
+            self.assertEqual(client.get("/api/config").json()["order_count"], 0)
+            res = client.post("/api/orders/import", json={"csv_text": SAMPLE, "apply": True})
+            self.assertEqual(res.status_code, 200)
+            self.assertTrue(missing_csv.is_file())
+            self.assertIn("TEST-1", fresh_desk.snapshot_orders())
 
 
 if __name__ == "__main__":

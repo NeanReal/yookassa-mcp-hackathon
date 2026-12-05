@@ -718,6 +718,11 @@ async function loadConfig(){
    $("samples").hidden=!$("chips").childElementCount;
   }else{
    $("order").placeholder="TEST-1001";
+   if(count===0){
+    $("csv-drawer").hidden=false;
+    $("csv-toggle").setAttribute("aria-expanded","true");
+    write("csv-sign","−");
+   }
   }
  }catch{
   write("store","Служба поддержки");
