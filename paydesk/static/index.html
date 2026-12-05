@@ -261,7 +261,6 @@ input:focus,textarea:focus{border-color:var(--text);outline:none}
  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
  gap:8px;margin-bottom:8px;
 }
-.reply-bar-left{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
 .reply-bar-right{display:flex;align-items:center;gap:6px}
 
 .reply-placeholder{
@@ -487,10 +486,7 @@ input:focus,textarea:focus{border-color:var(--text);outline:none}
 
    <div class="reply-panel">
     <div class="reply-bar">
-     <div class="reply-bar-left">
-      <label class="section-label" for="draft">Исходящий ответ</label>
-      <span class="pill ok" id="draft-tag" hidden></span>
-     </div>
+     <label class="section-label" for="draft">Исходящий ответ</label>
      <div class="reply-bar-right" id="draft-actions" hidden>
       <button type="button" class="btn-link" id="reset-draft" hidden>Сбросить правки</button>
       <button type="button" class="btn btn-primary btn-sm" id="copy">Копировать</button>
@@ -615,11 +611,6 @@ const verdicts={
  unverified:["Источник недоступен","err"],
  missing_order:["Нет связки в CSV","neutral"]
 };
-const draftSources={
- llm:"LLM по фактам",
- verified_fallback:"Проверенный шаблон",
- template:"Шаблон по фактам"
-};
 
 let originalDraft="";
 let pendingCSV=null;
@@ -641,7 +632,7 @@ function formatMoney(val,cur="RUB"){
 
 function humanizeAmounts(text){
  if(!text)return "";
- return String(text).replace(/\b(\d{1,12}(?:\.\d{2}))\s+([A-Z]{3})\b/g,(_,num,cur)=>formatMoney(num,cur));
+ return String(text).replace(/\b(\d{1,12}(?:\.\d{1,2})?)\s+([A-Z]{3})\b/g,(_,num,cur)=>formatMoney(num,cur));
 }
 
 function write(id,val){$(id).textContent=val==null?"":String(val);}
@@ -843,16 +834,12 @@ function renderResult(data){
  write("integrity-note",payment||invoice
   ?"Все суммы в ответе слева сверены с полученными фактами"
   :"Внешние суммы не использовались — черновик нейтрален");
- write("guardrail-badge",data.draft_source==="llm"?"Guardrail: OK":"Шаблон: OK");
 
  /* Left Column Outgoing Reply */
  originalDraft=humanizeAmounts(data.draft||"");
  $("draft").value=originalDraft;
  $("reset-draft").hidden=true;
  $("copy").disabled=!originalDraft;
- const dTag=$("draft-tag");
- write("draft-tag",draftSources[data.draft_source]||draftSources.template);
- dTag.hidden=false;
  $("draft-actions").hidden=false;
  $("draft-skeleton").hidden=true;
  $("draft-empty").hidden=true;
@@ -894,7 +881,6 @@ $("reset-form").addEventListener("click",()=>{
  $("empty").hidden=false;
  $("draft-wrap").hidden=true;
  $("draft-skeleton").hidden=true;
- $("draft-tag").hidden=true;
  $("draft-actions").hidden=true;
  $("draft-empty").hidden=false;
  write("empty-title","Акт сверки систем и регламент");
@@ -934,7 +920,6 @@ $("case-form").addEventListener("submit",async e=>{
  $("skeleton").hidden=false;
  $("draft-empty").hidden=true;
  $("draft-wrap").hidden=true;
- $("draft-tag").hidden=true;
  $("draft-actions").hidden=true;
  $("draft-skeleton").hidden=false;
  write("announce","Выполняется сверка по заказу.");
@@ -1051,7 +1036,6 @@ $("import-apply").addEventListener("click",async()=>{
   write("file-chosen","Выбрать CSV…");
   $("result").hidden=true;
   $("draft-wrap").hidden=true;
-  $("draft-tag").hidden=true;
   $("draft-actions").hidden=true;
   $("draft-empty").hidden=false;
   $("empty").hidden=false;

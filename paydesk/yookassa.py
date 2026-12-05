@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from contextlib import asynccontextmanager, contextmanager
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 import json
-import queue
 import re
 import threading
 from typing import TypeVar
@@ -66,75 +65,105 @@ def normalize_mcp_url(url: str) -> str:
     return HACKATHON_MCP_URL if normalized_path == "/hackathon" else PRODUCTION_MCP_URL
 
 
-class _ScopedRunner:
-    """Dedicated background event loop holding a single MCP ClientSession for one case."""
+@asynccontextmanager
+async def _open_mcp_session(url: str, token: str, proxy: str | None) -> AsyncIterator[ClientSession]:
+    async with httpx.AsyncClient(
+        headers={"Authorization": f"Bearer {token}"},
+        follow_redirects=False,
+        trust_env=False,
+        **({"proxy": proxy} if proxy else {}),
+        timeout=httpx.Timeout(8.0, connect=5.0),
+    ) as http_client:
+        async with streamable_http_client(url, http_client=http_client) as (read, write, _):
+            async with ClientSession(read, write, read_timeout_seconds=timedelta(seconds=8)) as session:
+                async with asyncio.timeout(10):
+                    await session.initialize()
+                yield session
+
+
+class _BatchSession:
+    """Single-thread asyncio.Runner holding one MCP ClientSession across a batch() scope."""
 
     def __init__(self, adapter: YooKassaMCP):
         self._adapter = adapter
-        self._loop: asyncio.AbstractEventLoop | None = None
+        self._runner = asyncio.Runner()
         self._session: ClientSession | None = None
         self._tools: tuple[str, ...] | None = None
-        self._ready: queue.Queue[BaseException | None] = queue.Queue(maxsize=1)
         self._stop_event: asyncio.Event | None = None
-        self._thread = threading.Thread(target=self._main, daemon=True)
+        self._holder: asyncio.Task[None] | None = None
 
     def start(self) -> None:
-        self._thread.start()
-        err = self._ready.get(timeout=24)
-        if err is not None:
-            self._thread.join(timeout=2)
-            if isinstance(err, MCPError):
-                raise err
-            if isinstance(err, Exception):
-                raise _public_error(err) from None
-            raise MCPError("Не удалось открыть сессию MCP ЮKassa.")
+        try:
+            self._runner.run(self._startup())
+        except BaseException as exc:
+            self.close()
+            if isinstance(exc, MCPError):
+                raise
+            if isinstance(exc, Exception):
+                raise _public_error(exc) from None
+            raise MCPError("Не удалось открыть сессию MCP ЮKassa.") from None
+
+    async def _startup(self) -> None:
+        loop = asyncio.get_running_loop()
+        ready = asyncio.Event()
+        stop_event = asyncio.Event()
+        self._stop_event = stop_event
+
+        async def _hold() -> None:
+            async with _open_mcp_session(self._adapter._url, self._adapter._token, self._adapter._proxy) as session:
+                self._session = session
+                ready.set()
+                await stop_event.wait()
+
+        self._holder = loop.create_task(_hold())
+        ready_wait = loop.create_task(ready.wait())
+        try:
+            done, _ = await asyncio.wait({self._holder, ready_wait}, timeout=22, return_when=asyncio.FIRST_COMPLETED)
+            if not done:
+                self._holder.cancel()
+                raise TimeoutError("MCP session startup timed out")
+            if self._holder in done:
+                await self._holder
+        finally:
+            ready_wait.cancel()
 
     def execute(self, task: Callable[[ClientSession, tuple[str, ...] | None], Awaitable[T]]) -> T:
-        assert self._loop is not None and self._session is not None
-        future = asyncio.run_coroutine_threadsafe(self._wrap(task), self._loop)
         try:
-            return future.result(timeout=18)
+            return self._runner.run(self._execute(task))
         except MCPError:
             raise
         except Exception as exc:
             raise _public_error(exc) from None
 
-    async def _wrap(self, task: Callable[[ClientSession, tuple[str, ...] | None], Awaitable[T]]) -> T:
+    async def _execute(self, task: Callable[[ClientSession, tuple[str, ...] | None], Awaitable[T]]) -> T:
         assert self._session is not None
-        if self._tools is None:
-            self._tools = await self._adapter._discover(self._session)
-        return await task(self._session, self._tools)
+        async with asyncio.timeout(18):
+            if self._tools is None:
+                self._tools = await self._adapter._discover(self._session)
+            return await task(self._session, self._tools)
 
     def close(self) -> None:
-        if self._loop is not None and self._stop_event is not None:
-            self._loop.call_soon_threadsafe(self._stop_event.set)
-        self._thread.join(timeout=5)
-
-    def _main(self) -> None:
         try:
-            asyncio.run(self._hold_session())
-        except BaseException as exc:
-            try:
-                self._ready.put_nowait(exc)
-            except queue.Full:
-                pass
+            if self._holder is not None and not self._holder.done():
+                self._runner.run(self._shutdown())
+        except Exception:
+            pass
+        finally:
+            self._session = None
+            self._runner.close()
 
-    async def _hold_session(self) -> None:
-        self._loop = asyncio.get_running_loop()
-        self._stop_event = asyncio.Event()
-        async with httpx.AsyncClient(
-            headers={"Authorization": f"Bearer {self._adapter._token}"},
-            follow_redirects=False,
-            trust_env=False,
-            **({"proxy": self._adapter._proxy} if self._adapter._proxy else {}),
-            timeout=httpx.Timeout(8.0, connect=5.0),
-        ) as http_client:
-            async with streamable_http_client(self._adapter._url, http_client=http_client) as (read, write, _):
-                async with ClientSession(read, write, read_timeout_seconds=timedelta(seconds=8)) as session:
-                    await session.initialize()
-                    self._session = session
-                    self._ready.put_nowait(None)
-                    await self._stop_event.wait()
+    async def _shutdown(self) -> None:
+        assert self._holder is not None and self._stop_event is not None
+        self._stop_event.set()
+        try:
+            async with asyncio.timeout(5):
+                await self._holder
+        except BaseException:
+            self._holder.cancel()
+            try:
+                await self._holder
+            except BaseException:
+                pass
 
 
 class YooKassaMCP:
@@ -163,30 +192,15 @@ class YooKassaMCP:
     def url(self) -> str:
         return self._url
 
-    @contextmanager
-    def session_scope(self) -> Iterator[None]:
-        """Reuse one MCP session across multiple read tool calls in the current thread."""
-        if getattr(self._local, "runner", None) is not None:
-            yield
-            return
-        runner: _ScopedRunner | None = None
-        try:
-            yield
-        finally:
-            active = getattr(self._local, "runner", None)
-            self._local.runner = None
-            if active is not None:
-                active.close()
-
-    def _ensure_scoped_runner(self) -> _ScopedRunner | None:
+    def _ensure_batch_session(self) -> _BatchSession | None:
         if not getattr(self._local, "scope_enabled", False):
             return None
-        runner: _ScopedRunner | None = getattr(self._local, "runner", None)
-        if runner is None:
-            runner = _ScopedRunner(self)
-            runner.start()
-            self._local.runner = runner
-        return runner
+        batch_session: _BatchSession | None = getattr(self._local, "batch_session", None)
+        if batch_session is None:
+            batch_session = _BatchSession(self)
+            batch_session.start()
+            self._local.batch_session = batch_session
+        return batch_session
 
     @contextmanager
     def batch(self) -> Iterator[None]:
@@ -195,15 +209,15 @@ class YooKassaMCP:
             yield
             return
         self._local.scope_enabled = True
-        self._local.runner = None
+        self._local.batch_session = None
         try:
             yield
         finally:
-            runner: _ScopedRunner | None = getattr(self._local, "runner", None)
-            self._local.runner = None
+            batch_session: _BatchSession | None = getattr(self._local, "batch_session", None)
+            self._local.batch_session = None
             self._local.scope_enabled = False
-            if runner is not None:
-                runner.close()
+            if batch_session is not None:
+                batch_session.close()
 
     def discover(self) -> tuple[str, ...]:
         """Verify and return the intersection of server tools and the read-only allowlist."""
@@ -262,6 +276,45 @@ class YooKassaMCP:
         invoice_id = _identifier(invoice_id)
         return self._run(lambda session, tools: self._get_invoice(session, invoice_id, tools))
 
+    async def _paginate(
+        self,
+        session: ClientSession,
+        tool: str,
+        base_args: dict,
+        parse_row: Callable[[dict], dict],
+        *,
+        max_pages: int = 10,
+        list_error: str,
+        dup_error: str,
+        cursor_error: str,
+        exhausted_error: str,
+    ) -> list[dict]:
+        args = dict(base_args)
+        items: list[dict] = []
+        seen_cursors: set[str] = set()
+        seen_ids: set[str] = set()
+        for _ in range(max_pages):
+            data = await self._call(session, tool, args)
+            rows = data.get("items")
+            if not isinstance(rows, list) or len(rows) > 100:
+                raise MCPError(list_error)
+            for row in rows:
+                if not isinstance(row, dict):
+                    raise MCPError(list_error)
+                item = parse_row(row)
+                if item["id"] in seen_ids:
+                    raise MCPError(dup_error)
+                seen_ids.add(item["id"])
+                items.append(item)
+            cursor = data.get("next_cursor")
+            if cursor in (None, ""):
+                return items
+            if not isinstance(cursor, str) or not 1 <= len(cursor) <= 4096 or cursor in seen_cursors:
+                raise MCPError(cursor_error)
+            seen_cursors.add(cursor)
+            args = {**base_args, "cursor": cursor}
+        raise MCPError(exhausted_error)
+
     async def _get_payment(
         self, session: ClientSession, payment_id: str, tools: tuple[str, ...] | None = None
     ) -> dict:
@@ -300,31 +353,16 @@ class YooKassaMCP:
         }
         if status is not None:
             base_args["status"] = status
-        args = dict(base_args)
-        payments: list[dict] = []
-        seen_cursors: set[str] = set()
-        seen_ids: set[str] = set()
-        for _ in range(5):
-            data = await self._call(session, tool, args)
-            rows = data.get("items")
-            if not isinstance(rows, list) or len(rows) > 100:
-                raise MCPError("Некорректный список платежей MCP.")
-            for row in rows:
-                if not isinstance(row, dict):
-                    raise MCPError("Некорректная запись платежа MCP.")
-                item = _normalize(row, _PAYMENT_STATUSES)
-                if item["id"] in seen_ids:
-                    raise MCPError("MCP вернул повторяющиеся платежи.")
-                seen_ids.add(item["id"])
-                payments.append(item)
-            cursor = data.get("next_cursor")
-            if cursor in (None, ""):
-                return payments
-            if not isinstance(cursor, str) or not 1 <= len(cursor) <= 4096 or cursor in seen_cursors:
-                raise MCPError("MCP вернул некорректный указатель страницы платежей.")
-            seen_cursors.add(cursor)
-            args = {**base_args, "cursor": cursor}
-        return payments
+        return await self._paginate(
+            session,
+            tool,
+            base_args,
+            lambda row: _normalize(row, _PAYMENT_STATUSES),
+            list_error="Некорректный список платежей MCP.",
+            dup_error="MCP вернул повторяющиеся платежи.",
+            cursor_error="MCP вернул некорректный указатель страницы платежей.",
+            exhausted_error="Не удалось получить все страницы платежей.",
+        )
 
     async def _get_invoice(
         self, session: ClientSession, invoice_id: str, tools: tuple[str, ...] | None = None
@@ -363,31 +401,22 @@ class YooKassaMCP:
         tool = next((name for name in REFUNDS_TOOLS if name in names), None)
         if not tool:
             raise MCPError("Инструмент чтения возвратов недоступен в MCP ЮKassa.")
-        args: dict = {"payment_id": payment_id, "limit": 100}
-        refunds: list[dict] = []
-        seen_cursors: set[str] = set()
-        seen_ids: set[str] = set()
-        for _ in range(10):
-            data = await self._call(session, tool, args)
-            rows = data.get("items")
-            if not isinstance(rows, list) or len(rows) > 100:
-                raise MCPError("Некорректный список возвратов MCP.")
-            for row in rows:
-                if not isinstance(row, dict) or row.get("payment_id") != payment_id:
-                    raise MCPError("MCP вернул возврат другого платежа.")
-                item = _normalize(row, _REFUND_STATUSES)
-                if item["id"] in seen_ids:
-                    raise MCPError("MCP вернул повторяющиеся возвраты.")
-                seen_ids.add(item["id"])
-                refunds.append({**item, "payment_id": payment_id})
-            cursor = data.get("next_cursor")
-            if cursor in (None, ""):
-                return refunds
-            if not isinstance(cursor, str) or not 1 <= len(cursor) <= 4096 or cursor in seen_cursors:
-                raise MCPError("MCP вернул некорректный указатель страницы.")
-            seen_cursors.add(cursor)
-            args = {"payment_id": payment_id, "limit": 100, "cursor": cursor}
-        raise MCPError("Не удалось получить все страницы возвратов.")
+
+        def parse_refund(row: dict) -> dict:
+            if row.get("payment_id") != payment_id:
+                raise MCPError("MCP вернул возврат другого платежа.")
+            return {**_normalize(row, _REFUND_STATUSES), "payment_id": payment_id}
+
+        return await self._paginate(
+            session,
+            tool,
+            {"payment_id": payment_id, "limit": 100},
+            parse_refund,
+            list_error="Некорректный список возвратов MCP.",
+            dup_error="MCP вернул повторяющиеся возвраты.",
+            cursor_error="MCP вернул некорректный указатель страницы.",
+            exhausted_error="Не удалось получить все страницы возвратов.",
+        )
 
     async def _list_receipts(
         self,
@@ -402,36 +431,24 @@ class YooKassaMCP:
             raise MCPError("Инструмент чтения чеков недоступен в MCP ЮKassa.")
         filter_key = "payment_id" if payment_id else "refund_id"
         filter_value = payment_id or refund_id
-        base_args: dict = {filter_key: filter_value, "limit": 100}
-        args = dict(base_args)
-        receipts: list[dict] = []
-        seen_cursors: set[str] = set()
-        seen_ids: set[str] = set()
-        for _ in range(10):
-            data = await self._call(session, RECEIPTS_TOOL, args)
-            rows = data.get("items")
-            if not isinstance(rows, list) or len(rows) > 100:
-                raise MCPError("Некорректный список чеков MCP.")
-            for row in rows:
-                if not isinstance(row, dict):
-                    raise MCPError("Некорректная запись чека MCP.")
-                if payment_id and row.get("payment_id") not in (None, payment_id):
-                    raise MCPError("MCP вернул чек другого платежа.")
-                if refund_id and row.get("refund_id") != refund_id:
-                    raise MCPError("MCP вернул чек другого возврата.")
-                item = _normalize_receipt(row, payment_id=payment_id, refund_id=refund_id)
-                if item["id"] in seen_ids:
-                    raise MCPError("MCP вернул повторяющиеся чеки.")
-                seen_ids.add(item["id"])
-                receipts.append(item)
-            cursor = data.get("next_cursor")
-            if cursor in (None, ""):
-                return receipts
-            if not isinstance(cursor, str) or not 1 <= len(cursor) <= 4096 or cursor in seen_cursors:
-                raise MCPError("MCP вернул некорректный указатель страницы чеков.")
-            seen_cursors.add(cursor)
-            args = {**base_args, "cursor": cursor}
-        raise MCPError("Не удалось получить все страницы чеков.")
+
+        def parse_receipt(row: dict) -> dict:
+            if payment_id and row.get("payment_id") not in (None, payment_id):
+                raise MCPError("MCP вернул чек другого платежа.")
+            if refund_id and row.get("refund_id") != refund_id:
+                raise MCPError("MCP вернул чек другого возврата.")
+            return _normalize_receipt(row, payment_id=payment_id, refund_id=refund_id)
+
+        return await self._paginate(
+            session,
+            RECEIPTS_TOOL,
+            {filter_key: filter_value, "limit": 100},
+            parse_receipt,
+            list_error="Некорректный список чеков MCP.",
+            dup_error="MCP вернул повторяющиеся чеки.",
+            cursor_error="MCP вернул некорректный указатель страницы чеков.",
+            exhausted_error="Не удалось получить все страницы чеков.",
+        )
 
     async def _discover(self, session: ClientSession) -> tuple[str, ...]:
         names: set[str] = set()
@@ -467,7 +484,7 @@ class YooKassaMCP:
             pass
         else:
             raise MCPError("Синхронный адаптер MCP должен вызываться из рабочего потока.")
-        scoped = self._ensure_scoped_runner()
+        scoped = self._ensure_batch_session()
         if scoped is not None:
             return scoped.execute(task)
         try:
@@ -480,17 +497,8 @@ class YooKassaMCP:
 
     async def _session(self, task: Callable[[ClientSession, tuple[str, ...] | None], Awaitable[T]]) -> T:
         async with asyncio.timeout(22):
-            async with httpx.AsyncClient(
-                headers={"Authorization": f"Bearer {self._token}"},
-                follow_redirects=False,
-                trust_env=False,
-                **({"proxy": self._proxy} if self._proxy else {}),
-                timeout=httpx.Timeout(8.0, connect=5.0),
-            ) as http_client:
-                async with streamable_http_client(self._url, http_client=http_client) as (read, write, _):
-                    async with ClientSession(read, write, read_timeout_seconds=timedelta(seconds=8)) as session:
-                        await session.initialize()
-                        return await task(session, None)
+            async with _open_mcp_session(self._url, self._token, self._proxy) as session:
+                return await task(session, None)
 
 
 def _public_error(exc: Exception) -> MCPError:

@@ -65,6 +65,8 @@ class ImportTest(unittest.TestCase):
             "order_id,payment_id\n",
             "order_id,payment_id,card\n",
             "order_id,payment_id,customer_email\n",
+            "order_id,payment_id\n-1+1,11111111-1111-4111-8111-111111111111\n",
+            "order_id,payment_id\n.hidden,11111111-1111-4111-8111-111111111111\n",
             SAMPLE.replace("TEST-1", '"unterminated'),
         ):
             with self.subTest(text=text):

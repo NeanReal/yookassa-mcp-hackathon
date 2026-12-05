@@ -33,7 +33,7 @@ def check_demo() -> int:
                 "created_at": "2026-12-05T10:15:00.000Z",
             }
             and paid["verdict"] == "mismatch"
-            and len(paid["sources"]) == 2,
+            and len(paid["sources"]) == 3,
         ),
         (
             "DEMO-1043: частичный возврат 900 ₽ из 3 000 ₽ + чек возврата по refund_id",

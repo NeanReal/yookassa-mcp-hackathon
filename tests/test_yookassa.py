@@ -297,6 +297,29 @@ class YooKassaProtocolTests(unittest.TestCase):
                 self.adapter.list_refunds(PID)
         self.assertEqual(len(mcp.calls), 2)
 
+    def test_list_payments_fails_closed_when_page_limit_exceeded(self):
+        page = 0
+
+        def handler(tool, _args):
+            nonlocal page
+            self.assertEqual(tool, "get_payments")
+            page += 1
+            return structured(
+                {
+                    "items": [payment(id=f"P{page}", test=True)],
+                    "next_cursor": f"cursor-{page}",
+                }
+            )
+
+        mcp = MockMCP(handler)
+        with patch("paydesk.yookassa.httpx.AsyncClient", new=mcp.client):
+            with self.assertRaisesRegex(MCPError, "все страницы платежей"):
+                self.adapter.list_payments(
+                    created_at_gte="2026-12-05T11:00:00.000Z",
+                    created_at_lte="2026-12-05T11:30:00.000Z",
+                )
+        self.assertEqual(len(mcp.calls), 10)
+
     def test_no_write_tool_is_ever_discovered_or_selected(self):
         mcp = MockMCP(
             lambda *_: self.fail("no calls expected"),
