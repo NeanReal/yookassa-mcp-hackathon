@@ -1,0 +1,1149 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="description" content="Рабочее место сотрудника поддержки для сверки заказов, платежей, возвратов и чеков 54-ФЗ через MCP ЮKassa.">
+<title>Платёжный разбор</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111111' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='2' width='20' height='20' rx='5' fill='%23F7F6F3' stroke='%23111111'/%3E%3Cpath d='M7 8h10M7 12h6M7 16h4'/%3E%3Ccircle cx='15.5' cy='15' r='2.3'/%3E%3Cpath d='m17.3 16.8 1.7 1.7'/%3E%3C/svg%3E">
+<style>
+:root{
+ color-scheme:light;
+ --canvas:#F4F3EF;
+ --sidebar:#F7F6F3;
+ --surface:#FFFFFF;
+ --subtle:#F9F9F8;
+ --line:#EAEAEA;
+ --line-warm:#E5E3DD;
+ --text:#111111;
+ --body:#2F3437;
+ --muted:#787774;
+ --ok-bg:#EDF3EC;--ok-fg:#346538;--ok-bd:#DCE8DA;
+ --warn-bg:#FBF3DB;--warn-fg:#956400;--warn-bd:#EFE1B6;
+ --err-bg:#FDEBEC;--err-fg:#9F2F2D;--err-bd:#F5D0D2;
+ --info-bg:#E1F3FE;--info-fg:#1F6C9F;--info-bd:#C6E4F7;
+ --neutral-bg:#F3F2EE;--neutral-fg:#5C5B57;--neutral-bd:#E5E3DD;
+ --font-editorial:"Newsreader","Iowan Old Style","Palatino Linotype",Georgia,serif;
+ --font-ui:"SF Pro Display","Geist Sans","Helvetica Neue","Segoe UI",sans-serif;
+ --font-num:"Geist Mono","SF Mono","JetBrains Mono","Cascadia Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+ margin:0;
+ background:var(--canvas);
+ color:var(--text);
+ font:14px/1.55 var(--font-ui);
+ -webkit-font-smoothing:antialiased;
+ display:flex;
+ flex-direction:column;
+ min-height:100dvh;
+}
+h1,h2,h3,p,ul{margin:0;padding:0}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:none}
+button:disabled{cursor:default;opacity:.52}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
+ outline:2px solid var(--text);
+ outline-offset:2px;
+}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip-link{
+ position:absolute;left:-9999px;top:8px;z-index:50;
+ background:var(--text);color:#fff;padding:6px 12px;border-radius:6px;font-size:12px;text-decoration:none;
+}
+.skip-link:focus{left:12px}
+
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.editorial{font-family:var(--font-editorial);letter-spacing:-.025em}
+
+/* Top Bar */
+.topbar{
+ background:var(--surface);
+ border-bottom:1px solid var(--line);
+ min-height:54px;
+ display:flex;
+ align-items:center;
+}
+.topbar-inner{
+ width:100%;
+ max-width:1300px;
+ margin:0 auto;
+ padding:8px 24px;
+ display:flex;
+ flex-wrap:wrap;
+ align-items:center;
+ justify-content:space-between;
+ gap:12px;
+}
+.brand-group{display:flex;align-items:center;gap:10px;min-width:0}
+.brand-mark{
+ width:28px;height:28px;border-radius:6px;
+ background:var(--text);color:#fff;
+ display:grid;place-items:center;flex:none;
+}
+.brand-mark svg{width:15px;height:15px}
+.brand-title{font-size:20px;font-weight:600;line-height:1.1;white-space:nowrap}
+.brand-sep{color:#D8D6D0;user-select:none}
+.store-name{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:340px}
+
+.status-group{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.pill{
+ display:inline-flex;align-items:center;gap:6px;
+ font-size:11px;font-weight:600;line-height:1.2;
+ padding:4px 10px;border-radius:999px;
+ border:1px solid var(--neutral-bd);
+ background:var(--neutral-bg);color:var(--neutral-fg);
+ letter-spacing:.03em;
+}
+.pill-dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.pill.ok{background:var(--ok-bg);color:var(--ok-fg);border-color:var(--ok-bd)}
+.pill.warn{background:var(--warn-bg);color:var(--warn-fg);border-color:var(--warn-bd)}
+.pill.err{background:var(--err-bg);color:var(--err-fg);border-color:var(--err-bd)}
+.pill.info{background:var(--info-bg);color:var(--info-fg);border-color:var(--info-bd)}
+.pill-caps{text-transform:uppercase;letter-spacing:.05em;font-size:10.5px}
+
+.csv-toggle{
+ display:inline-flex;align-items:center;gap:6px;
+ font-size:12px;font-weight:500;color:var(--body);
+ padding:5px 10px;border-radius:6px;
+ border:1px solid var(--line);background:var(--surface);
+ transition:background-color .16s ease,transform .16s cubic-bezier(.16,1,.3,1);
+}
+.csv-toggle:hover{background:var(--sidebar)}
+.csv-toggle:active{transform:scale(.985)}
+.csv-sign{color:var(--muted);font-family:var(--font-num)}
+
+/* Collapsible CSV Drawer */
+.csv-drawer{
+ background:var(--surface);
+ border-bottom:1px solid var(--line);
+ animation:fadeSlide .22s cubic-bezier(.16,1,.3,1) both;
+}
+.csv-drawer-inner{
+ max-width:1300px;margin:0 auto;padding:14px 24px;
+ display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;
+}
+.csv-meta strong{display:block;font-size:13px;font-weight:600;color:var(--text)}
+.csv-meta span{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.csv-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.file-label{
+ display:inline-flex;align-items:center;gap:6px;
+ font-size:12px;font-weight:500;color:var(--body);
+ padding:6px 11px;border-radius:6px;
+ border:1px solid var(--line-warm);background:var(--sidebar);cursor:pointer;
+ transition:background-color .16s ease;
+}
+.file-label:hover{background:#EFECE6}
+.file-input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.csv-sep{color:var(--line);user-select:none}
+.csv-link{font-size:12px;color:var(--body);text-decoration:underline;text-underline-offset:3px}
+.csv-link.muted{color:var(--muted)}
+.csv-link:hover{color:var(--text)}
+.csv-feedback{width:100%;font-size:12px;color:var(--ok-fg);margin-top:2px}
+.csv-feedback.is-error{color:var(--err-fg)}
+.csv-feedback:empty{display:none}
+
+/* Main Workspace Split: Left Conversation (43%) / Right Pure Ledger (57%) */
+.workspace-wrap{
+ flex:1;
+ width:100%;
+ max-width:1300px;
+ margin:0 auto;
+ padding:18px 24px;
+ display:flex;
+ flex-direction:column;
+}
+.ledger-shell{
+ flex:1;
+ background:var(--surface);
+ border:1px solid var(--line);
+ border-radius:10px;
+ overflow:hidden;
+ display:grid;
+ grid-template-columns:minmax(360px,5fr) minmax(0,7fr);
+}
+
+/* Left Column: Unified Customer Dialogue (Incoming Question + Outgoing Reply) */
+.pane-left{
+ background:var(--sidebar);
+ border-right:1px solid var(--line);
+ padding:22px 24px;
+ display:flex;
+ flex-direction:column;
+ justify-content:space-between;
+ gap:18px;
+ min-width:0;
+}
+.pane-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:13px}
+.pane-head h2{font-size:20px;font-weight:500;line-height:1.15;color:var(--text)}
+.shortcut-hint{font-size:11px;color:var(--muted);display:inline-flex;align-items:center;gap:3px}
+kbd{
+ font-family:var(--font-num);font-size:10.5px;line-height:1.3;
+ padding:1px 5px;border-radius:4px;
+ border:1px solid var(--line-warm);background:var(--surface);color:#55534E;
+}
+
+.form-stack{display:grid;gap:11px}
+.top-order-row{
+ display:grid;
+ grid-template-columns:minmax(130px,1fr) auto;
+ gap:8px;
+ align-items:end;
+}
+.field{display:grid;gap:4px;min-width:0}
+label{font-size:12px;font-weight:500;color:var(--body)}
+input[type="text"],input:not([type]),textarea{
+ width:100%;min-width:0;
+ background:var(--surface);
+ border:1px solid var(--line-warm);
+ border-radius:6px;
+ padding:7px 11px;
+ font-size:13.5px;line-height:1.48;color:var(--text);
+ transition:border-color .15s ease,background-color .15s ease;
+}
+input[type="text"],input:not([type]){height:38px}
+input::placeholder,textarea::placeholder{color:#9A9893}
+input:focus,textarea:focus{border-color:var(--text);outline:none}
+#question{resize:vertical;min-height:74px;max-height:180px}
+
+.btn-group{display:flex;gap:6px}
+.btn{
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;
+ height:38px;padding:0 14px;border-radius:6px;
+ font-size:12.8px;font-weight:500;white-space:nowrap;
+ transition:background-color .16s ease,border-color .16s ease,color .16s ease,transform .16s cubic-bezier(.16,1,.3,1);
+}
+.btn:active:not(:disabled){transform:scale(.985)}
+.btn-primary{background:var(--text);color:#fff}
+.btn-primary:hover:not(:disabled){background:#2B2B29}
+.btn-ghost{
+ background:var(--surface);border:1px solid var(--line-warm);
+ color:var(--muted);font-size:12.5px;padding:0 10px;
+}
+.btn-ghost:hover:not(:disabled){background:#EFECE6;color:var(--text)}
+.btn-sm{height:30px;padding:0 12px;font-size:12px}
+.btn-link{font-size:11.5px;color:var(--muted);padding:3px 6px;border-radius:4px}
+.btn-link:hover{color:var(--text);background:#EAE8E2}
+
+.inline-error{
+ padding:8px 10px;border-radius:6px;
+ background:var(--err-bg);border:1px solid var(--err-bd);color:var(--err-fg);
+ font-size:12.5px;line-height:1.4;
+}
+
+.samples-block{margin-top:11px}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{
+ font-size:11.5px;color:var(--body);
+ padding:3px 8px;border-radius:5px;
+ background:var(--surface);border:1px solid var(--line-warm);
+ transition:background-color .14s ease,border-color .14s ease;
+}
+.chip:hover{background:#EFECE6;border-color:#D5D2CA}
+
+/* Outgoing Reply Block Inside Left Dialogue Column */
+.reply-panel{
+ flex:1;
+ display:flex;
+ flex-direction:column;
+ padding-top:15px;
+ border-top:1px solid var(--line-warm);
+ min-height:165px;
+}
+.section-label{
+ font-size:11px;font-weight:600;text-transform:uppercase;
+ letter-spacing:.06em;color:var(--muted);
+}
+.reply-bar{
+ display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
+ gap:8px;margin-bottom:8px;
+}
+.reply-bar-right{display:flex;align-items:center;gap:6px}
+
+.reply-placeholder{
+ flex:1;
+ border:1px dashed #D8D5CE;
+ border-radius:7px;
+ background:#FBFBFA;
+ display:grid;
+ place-items:center;
+ padding:18px 16px;
+ text-align:center;
+ font-size:12px;
+ line-height:1.48;
+ color:var(--muted);
+}
+.reply-editor-wrap{
+ flex:1;display:flex;flex-direction:column;
+ animation:fadeSlide .24s cubic-bezier(.16,1,.3,1) both;
+}
+.draft-editor{
+ width:100%;flex:1;min-height:108px;max-height:240px;resize:vertical;
+ background:var(--surface);border:1px solid var(--line-warm);border-radius:7px;
+ padding:11px 13px;font-size:13.5px;line-height:1.55;color:var(--text);
+}
+.draft-editor:focus{border-color:var(--text)}
+.copy-status{font-size:11.5px;color:var(--ok-fg);min-height:1.1em;margin-top:4px}
+.copy-status:empty{display:none}
+.privacy-foot{font-size:11px;color:var(--muted);margin-top:6px}
+
+/* Right Column: Pure Uncluttered Reconciliation Sheet & Operator Instructions */
+.pane-right{
+ background:var(--surface);
+ padding:24px 30px;
+ display:flex;
+ flex-direction:column;
+ justify-content:space-between;
+ min-width:0;
+}
+
+.empty-state{
+ flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+ text-align:center;padding:48px 24px;color:var(--muted);
+}
+.empty-icon{width:28px;height:28px;stroke:var(--muted);margin-bottom:12px}
+.empty-state strong{font-size:14.5px;font-weight:500;color:var(--body)}
+.empty-state p{font-size:12.5px;max-width:360px;margin-top:5px;line-height:1.5}
+
+.skeleton-wrap{padding:6px 0;display:grid;gap:18px}
+.skel-line{
+ height:14px;border-radius:4px;
+ background:linear-gradient(90deg,#F3F2EE 25%,#EAE8E2 50%,#F3F2EE 75%);
+ background-size:200% 100%;
+ animation:shimmer 1.3s infinite linear;
+}
+.skel-title{height:24px;width:72%}
+.skel-row{height:40px;border-radius:6px}
+.skel-box{height:92px;border-radius:7px}
+.skel-draft{flex:1;min-height:108px;border-radius:7px}
+@keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+@keyframes fadeSlide{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+.result-view{
+ flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:20px;
+ animation:fadeSlide .26s cubic-bezier(.16,1,.3,1) both;
+}
+
+/* Verdict Header */
+.verdict-head{
+ display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px;
+ padding-bottom:16px;border-bottom:1px solid var(--line);
+}
+.verdict-meta{display:flex;align-items:center;gap:7px;margin-bottom:6px}
+.verdict-order{font-size:12.5px;font-weight:600;color:var(--text)}
+.verdict-kicker{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:500}
+.verdict-headline{
+ font-size:21px;line-height:1.3;font-weight:500;color:var(--text);
+ max-width:62ch;text-wrap:pretty;
+}
+
+/* Horizontal Ledger Rows */
+.ledger-table{margin-top:4px;border-bottom:1px solid var(--line)}
+.ledger-row{
+ display:grid;
+ grid-template-columns:minmax(145px,1.15fr) minmax(145px,1.2fr) minmax(110px,1fr);
+ align-items:center;
+ gap:12px;
+ padding:11px 0;
+ border-bottom:1px solid var(--line);
+ font-size:13.5px;
+}
+.ledger-row:last-child{border-bottom:none}
+.ledger-label{color:var(--muted)}
+.ledger-value{text-align:right;color:var(--body);font-weight:500;overflow-wrap:anywhere}
+.ledger-value.strong{color:var(--text);font-weight:600}
+.ledger-value.sub{font-size:12.5px;color:var(--muted);font-weight:400}
+.quiet-note{margin-top:9px;font-size:11.5px;color:var(--muted)}
+
+/* Operator Action Box */
+.steps-card{
+ margin-top:22px;
+ padding:15px 17px;
+ border-radius:8px;
+ background:var(--subtle);
+ border:1px solid var(--line);
+}
+.steps-list{list-style:none;display:grid;gap:6px;margin-top:7px;font-size:13px;color:var(--body);line-height:1.5}
+.steps-list li{display:flex;align-items:flex-start;gap:8px}
+.steps-arrow{font-family:var(--font-num);color:var(--muted);user-select:none;flex:none}
+
+/* Integrity Footer inside Right Sheet */
+.sheet-foot{
+ padding-top:14px;
+ border-top:1px solid var(--line);
+ display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;
+ font-size:12px;color:var(--muted);
+}
+.guardrail-mark{font-size:11.5px;color:var(--ok-fg);font-weight:500}
+
+/* Page Footer */
+.bottombar{
+ background:var(--surface);
+ border-top:1px solid var(--line);
+ font-size:11.5px;color:var(--muted);
+}
+.bottombar-inner{
+ max-width:1300px;margin:0 auto;padding:9px 24px;
+ display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;
+}
+.sources-inline{color:var(--body)}
+
+@media(max-width:940px){
+ .ledger-shell{grid-template-columns:1fr}
+ .pane-left{border-right:none;border-bottom:1px solid var(--line)}
+ .store-name{max-width:200px}
+}
+@media(max-width:560px){
+ .topbar-inner,.workspace-wrap,.bottombar-inner,.csv-drawer-inner{padding-inline:14px}
+ .pane-left,.pane-right{padding:18px 16px}
+ .top-order-row{grid-template-columns:1fr}
+ .btn-group{width:100%}
+ .btn-group .btn-primary{flex:1}
+ .ledger-row{grid-template-columns:1fr auto;row-gap:4px}
+ .ledger-value{grid-column:1 / -1;text-align:left}
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#order">Перейти к форме проверки</a>
+
+<header class="topbar">
+ <div class="topbar-inner">
+  <div class="brand-group">
+   <span class="brand-mark" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="17" cy="16" r="3"/><path d="m19.5 18.5 2 2"/></svg>
+   </span>
+   <h1 class="brand-title editorial">Платёжный разбор</h1>
+   <span class="brand-sep" aria-hidden="true">/</span>
+   <span class="store-name" id="store">Загрузка магазина…</span>
+  </div>
+  <div class="status-group" aria-label="Контур подключения">
+   <span class="pill pill-caps num" id="mode-pill"><span class="pill-dot"></span><span id="mode">Проверка…</span></span>
+   <span class="pill num" id="model">Модель…</span>
+   <button type="button" class="csv-toggle" id="csv-toggle" aria-expanded="false" aria-controls="csv-drawer">
+    <span>База CSV: <span class="num" id="order-count-badge">—</span></span>
+    <span class="csv-sign" id="csv-sign">+</span>
+   </button>
+  </div>
+ </div>
+</header>
+
+<section class="csv-drawer" id="csv-drawer" hidden aria-label="Импорт таблицы заказов">
+ <div class="csv-drawer-inner">
+  <div class="csv-meta">
+   <strong>Таблица соответствий заказов (CSV)</strong>
+   <span id="import-rule">UTF-8 до 256 КиБ. Замена выполняется только после двухшаговой предпроверки файла.</span>
+  </div>
+  <div class="csv-controls">
+   <label class="file-label" for="import-file">
+    <span id="file-chosen">Выбрать CSV…</span>
+   </label>
+   <input class="file-input" id="import-file" type="file" accept=".csv,text/csv">
+   <button type="button" class="btn btn-ghost btn-sm" id="import-preview" disabled>Проверить CSV</button>
+   <button type="button" class="btn btn-primary btn-sm" id="import-apply" hidden>Заменить таблицу</button>
+   <span class="csv-sep" aria-hidden="true">|</span>
+   <a class="csv-link" href="data:text/csv;charset=utf-8,order_id%2Cpayment_id%0A" download="orders-template.csv">Базовый шаблон</a>
+   <a class="csv-link muted" href="data:text/csv;charset=utf-8,order_id%2Cpayment_id%2Cinvoice_id%2Corder_status%2Corder_amount%0A" download="orders-extended-template.csv">Расширенный (CRM)</a>
+  </div>
+  <p class="csv-feedback" id="import-feedback" role="status" aria-live="polite"></p>
+ </div>
+</section>
+
+<main class="workspace-wrap">
+ <div class="ledger-shell">
+  <!-- LEFT COLUMN: Unified Customer Dialogue (Question + Reply) -->
+  <aside class="pane-left" aria-labelledby="case-heading">
+   <div>
+    <div class="pane-head">
+     <h2 class="editorial" id="case-heading">Диалог с покупателем</h2>
+     <span class="shortcut-hint" aria-hidden="true"><kbd>Ctrl</kbd>+<kbd>↵</kbd></span>
+    </div>
+    <form class="form-stack" id="case-form" novalidate>
+     <div class="top-order-row">
+      <div class="field">
+       <label for="order">Заказ</label>
+       <input class="num" id="order" name="order_id" type="text" placeholder="DEMO-1042" maxlength="64" autocomplete="off" required>
+      </div>
+      <div class="btn-group">
+       <button class="btn btn-primary" id="analyze" type="submit">Выполнить сверку</button>
+       <button class="btn btn-ghost" id="reset-form" type="button" title="Очистить обращение">Сброс</button>
+      </div>
+     </div>
+     <div class="field">
+      <label for="question">Входящий вопрос покупателя</label>
+      <textarea id="question" name="question" placeholder="Опишите вопрос покупателя обычным языком…" maxlength="800" minlength="3" required aria-describedby="privacy"></textarea>
+     </div>
+     <div class="inline-error" id="error" role="alert" hidden></div>
+    </form>
+
+    <div class="samples-block" id="samples" hidden>
+     <div class="chips" id="chips" aria-label="Быстрые демо-сценарии"></div>
+    </div>
+   </div>
+
+   <div class="reply-panel">
+    <div class="reply-bar">
+     <label class="section-label" for="draft">Исходящий ответ</label>
+     <div class="reply-bar-right" id="draft-actions" hidden>
+      <button type="button" class="btn-link" id="reset-draft" hidden>Сбросить правки</button>
+      <button type="button" class="btn btn-primary btn-sm" id="copy">Копировать</button>
+     </div>
+    </div>
+
+    <div class="reply-placeholder" id="draft-empty">
+     После сверки здесь сразу появится проверенный черновик ответа покупателю.
+    </div>
+
+    <div class="skel-line skel-draft" id="draft-skeleton" hidden aria-hidden="true"></div>
+
+    <div class="reply-editor-wrap" id="draft-wrap" hidden>
+     <textarea class="draft-editor" id="draft" rows="4" spellcheck="true"></textarea>
+     <p class="copy-status" id="copy-msg" role="status"></p>
+    </div>
+
+    <p class="privacy-foot" id="privacy">
+     Контакты и номера банковских карт автоматически маскируются до обращения к модели.
+    </p>
+   </div>
+  </aside>
+
+  <!-- RIGHT COLUMN: Pure Reconciliation Ledger & Operator Instructions -->
+  <section class="pane-right" id="results" aria-labelledby="results-heading">
+   <h2 class="sr" id="results-heading">Доказательная база и акт сверки</h2>
+
+   <div class="empty-state" id="empty">
+    <svg class="empty-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+     <rect x="4" y="3" width="16" height="18" rx="2"></rect>
+     <line x1="8" y1="8" x2="16" y2="8"></line>
+     <line x1="8" y1="12" x2="13" y2="12"></line>
+    </svg>
+    <strong id="empty-title">Акт сверки систем и регламент</strong>
+    <p id="empty-note">Введите заказ и входящий вопрос слева — здесь отобразится сопоставление CRM магазина с данными MCP ЮKassa и инструкция сотруднику.</p>
+   </div>
+
+   <div class="skeleton-wrap" id="skeleton" hidden aria-hidden="true">
+    <div class="skel-line skel-title"></div>
+    <div class="skel-line skel-row"></div>
+    <div class="skel-line skel-row"></div>
+    <div class="skel-line skel-box"></div>
+   </div>
+
+   <div class="result-view" id="result" hidden>
+    <div>
+     <div class="verdict-head">
+      <div>
+       <div class="verdict-meta">
+        <span class="verdict-order num" id="res-order"></span>
+        <span aria-hidden="true">·</span>
+        <span class="verdict-kicker" id="res-intent">Доказательная база (CRM ↔ ЮKassa)</span>
+       </div>
+       <h3 class="verdict-headline editorial" id="conclusion"></h3>
+      </div>
+      <span class="pill pill-caps num" id="verdict-pill"></span>
+     </div>
+
+     <div class="ledger-table" id="ledger-rows" role="list" aria-label="Сверка по контурам"></div>
+     <p class="quiet-note" id="quiet-note" hidden></p>
+
+     <div class="steps-card">
+      <p class="section-label">Следующий шаг сотрудника</p>
+      <ul class="steps-list" id="steps-list"></ul>
+     </div>
+    </div>
+
+    <div class="sheet-foot">
+     <span id="integrity-note">Все суммы в ответе слева сверены с полученными фактами</span>
+     <span class="num guardrail-mark" id="guardrail-badge">Контроль фактов: OK</span>
+    </div>
+   </div>
+
+   <div class="sr" role="status" aria-live="polite" id="announce"></div>
+  </section>
+ </div>
+</main>
+
+<footer class="bottombar">
+ <div class="bottombar-inner">
+  <span>Проверенные источники: <span class="num sources-inline" id="sources-line">ожидание запроса</span></span>
+  <span>Строго Read-Only · сервис не списывает средства и не создаёт возвраты</span>
+ </div>
+</footer>
+
+<script>
+"use strict";
+(()=>{
+ const DATA={"config":{"store_name":"Платёжный разбор · Публичное демо","mode":"demo","public_demo":true,"order_count":5,"model":null,"mcp_url":null,"orders":["DEMO-1042","DEMO-1043","DEMO-1044","DEMO-1045","DEMO-1046"]},"matrix":{"DEMO-1042":{"payment":{"order_id":"DEMO-1042","mode":"demo","intent":"payment","verdict":"mismatch","llm":"fixture","draft_source":"template","order_context":{"status":"unpaid","status_label":"не оплачен","amount":"1290.00"},"invoice":null,"payment":{"status":"succeeded","amount":"1290.00","currency":"RUB","created_at":"2026-12-05T10:15:00.000Z"},"refunds":[],"receipts":[],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов"],"conclusion":"По данным платёжной системы, платёж на 1290.00 RUB успешен. В таблице магазина заказ отмечен как «не оплачен» — требуется синхронизация статуса.","next_step":"Платёж в ЮKassa успешен: сверьте статус заказа и получение уведомления об оплате (webhook), не просите повторную оплату.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 1290.00 RUB успешен. Повторная оплата не требуется — мы сверим и обновим статус заказа в системе магазина."},"payment+refunds":{"order_id":"DEMO-1042","mode":"demo","intent":"payment","verdict":"mismatch","llm":"fixture","draft_source":"template","order_context":{"status":"unpaid","status_label":"не оплачен","amount":"1290.00"},"invoice":null,"payment":{"status":"succeeded","amount":"1290.00","currency":"RUB","created_at":"2026-12-05T10:15:00.000Z"},"refunds":[],"receipts":[],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов"],"conclusion":"По данным платёжной системы, платёж на 1290.00 RUB успешен. В таблице магазина заказ отмечен как «не оплачен» — требуется синхронизация статуса. Завершённый возврат не найден.","next_step":"Платёж в ЮKassa успешен: сверьте статус заказа и получение уведомления об оплате (webhook), не просите повторную оплату. В ЮKassa возвраты по платежу отсутствуют. Уточните статус заявки на возврат в системе магазина.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 1290.00 RUB успешен. Повторная оплата не требуется — мы сверим и обновим статус заказа в системе магазина. Завершённый возврат не найден."},"payment+receipts":{"order_id":"DEMO-1042","mode":"demo","intent":"payment","verdict":"mismatch","llm":"fixture","draft_source":"template","order_context":{"status":"unpaid","status_label":"не оплачен","amount":"1290.00"},"invoice":null,"payment":{"status":"succeeded","amount":"1290.00","currency":"RUB","created_at":"2026-12-05T10:15:00.000Z"},"refunds":[],"receipts":[{"type":"payment","status":"succeeded","fiscal_document_number":"40821"}],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов","Демо-данные: get_receipts"],"conclusion":"По данным платёжной системы, платёж на 1290.00 RUB успешен. В таблице магазина заказ отмечен как «не оплачен» — требуется синхронизация статуса. Фискализация 54-ФЗ: чек прихода зарегистрирован (ФД №40821).","next_step":"Платёж в ЮKassa успешен: сверьте статус заказа и получение уведомления об оплате (webhook), не просите повторную оплату. Фискальный чек зарегистрирован; при необходимости передайте покупателю реквизиты чека.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 1290.00 RUB успешен. Повторная оплата не требуется — мы сверим и обновим статус заказа в системе магазина. Фискализация 54-ФЗ: чек прихода зарегистрирован (ФД №40821)."},"payment+refunds+receipts":{"order_id":"DEMO-1042","mode":"demo","intent":"payment","verdict":"mismatch","llm":"fixture","draft_source":"template","order_context":{"status":"unpaid","status_label":"не оплачен","amount":"1290.00"},"invoice":null,"payment":{"status":"succeeded","amount":"1290.00","currency":"RUB","created_at":"2026-12-05T10:15:00.000Z"},"refunds":[],"receipts":[{"type":"payment","status":"succeeded","fiscal_document_number":"40821"}],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов","Демо-данные: get_receipts"],"conclusion":"По данным платёжной системы, платёж на 1290.00 RUB успешен. В таблице магазина заказ отмечен как «не оплачен» — требуется синхронизация статуса. Завершённый возврат не найден. Фискализация 54-ФЗ: чек прихода зарегистрирован (ФД №40821).","next_step":"Платёж в ЮKassa успешен: сверьте статус заказа и получение уведомления об оплате (webhook), не просите повторную оплату. В ЮKassa возвраты по платежу отсутствуют. Уточните статус заявки на возврат в системе магазина. Фискальный чек зарегистрирован; при необходимости передайте покупателю реквизиты чека.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 1290.00 RUB успешен. Повторная оплата не требуется — мы сверим и обновим статус заказа в системе магазина. Завершённый возврат не найден. Фискализация 54-ФЗ: чек прихода зарегистрирован (ФД №40821)."},"refund+refunds":{"order_id":"DEMO-1042","mode":"demo","intent":"refund","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"unpaid","status_label":"не оплачен","amount":"1290.00"},"invoice":null,"payment":{"status":"succeeded","amount":"1290.00","currency":"RUB","created_at":"2026-12-05T10:15:00.000Z"},"refunds":[],"receipts":[],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов"],"conclusion":"Завершённый возврат не найден.","next_step":"В ЮKassa возвраты по платежу отсутствуют. Уточните статус заявки на возврат в системе магазина.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 1290.00 RUB успешен. Завершённый возврат не найден."},"refund+refunds+receipts":{"order_id":"DEMO-1042","mode":"demo","intent":"refund","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"unpaid","status_label":"не оплачен","amount":"1290.00"},"invoice":null,"payment":{"status":"succeeded","amount":"1290.00","currency":"RUB","created_at":"2026-12-05T10:15:00.000Z"},"refunds":[],"receipts":[{"type":"payment","status":"succeeded","fiscal_document_number":"40821"}],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов","Демо-данные: get_receipts"],"conclusion":"Завершённый возврат не найден. Фискализация 54-ФЗ: чек прихода зарегистрирован (ФД №40821).","next_step":"В ЮKassa возвраты по платежу отсутствуют. Уточните статус заявки на возврат в системе магазина. Фискальный чек зарегистрирован; при необходимости передайте покупателю реквизиты чека.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 1290.00 RUB успешен. Завершённый возврат не найден. Фискализация 54-ФЗ: чек прихода зарегистрирован (ФД №40821)."},"receipt+receipts":{"order_id":"DEMO-1042","mode":"demo","intent":"receipt","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"unpaid","status_label":"не оплачен","amount":"1290.00"},"invoice":null,"payment":{"status":"succeeded","amount":"1290.00","currency":"RUB","created_at":"2026-12-05T10:15:00.000Z"},"refunds":[],"receipts":[{"type":"payment","status":"succeeded","fiscal_document_number":"40821"}],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов","Демо-данные: get_receipts"],"conclusion":"По данным платёжной системы, платёж на 1290.00 RUB успешен. Фискализация 54-ФЗ: чек прихода зарегистрирован (ФД №40821).","next_step":"Фискальный чек зарегистрирован; при необходимости передайте покупателю реквизиты чека.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 1290.00 RUB успешен. Фискализация 54-ФЗ: чек прихода зарегистрирован (ФД №40821)."},"receipt+refunds+receipts":{"order_id":"DEMO-1042","mode":"demo","intent":"receipt","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"unpaid","status_label":"не оплачен","amount":"1290.00"},"invoice":null,"payment":{"status":"succeeded","amount":"1290.00","currency":"RUB","created_at":"2026-12-05T10:15:00.000Z"},"refunds":[],"receipts":[{"type":"payment","status":"succeeded","fiscal_document_number":"40821"}],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов","Демо-данные: get_receipts"],"conclusion":"По данным платёжной системы, платёж на 1290.00 RUB успешен. Фискализация 54-ФЗ: чек прихода зарегистрирован (ФД №40821).","next_step":"Фискальный чек зарегистрирован; при необходимости передайте покупателю реквизиты чека.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 1290.00 RUB успешен. Фискализация 54-ФЗ: чек прихода зарегистрирован (ФД №40821)."},"duplicate":{"order_id":"DEMO-1042","mode":"demo","intent":"duplicate","verdict":"incomplete","llm":"fixture","draft_source":"template","order_context":{"status":"unpaid","status_label":"не оплачен","amount":"1290.00"},"invoice":null,"payment":{"status":"succeeded","amount":"1290.00","currency":"RUB","created_at":"2026-12-05T10:15:00.000Z"},"refunds":[],"receipts":[],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: get_payments"],"conclusion":"Найден один привязанный платёж (1290.00 RUB, успешен); повторное списание не подтверждено.","next_step":"Проверьте возможную вторую операцию в личном кабинете ЮKassa по дате и сумме. Не запрашивайте у покупателя полный номер карты или коды подтверждения.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 1290.00 RUB успешен. Чтобы проверить возможное повторное списание, уточните дату и время второй операции из банковского уведомления."}},"DEMO-1043":{"payment":{"order_id":"DEMO-1043","mode":"demo","intent":"payment","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"paid","status_label":"оплачен","amount":"3000.00"},"invoice":null,"payment":{"status":"succeeded","amount":"3000.00","currency":"RUB","created_at":"2026-12-05T09:40:00.000Z"},"refunds":[{"status":"succeeded","amount":"900.00","currency":"RUB","created_at":"2026-12-05T10:50:00.000Z"}],"receipts":[],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов"],"conclusion":"По данным платёжной системы, платёж на 3000.00 RUB успешен. По платежу уже выполнен частичный возврат на сумму 900.00 RUB (остаток по платежу 2100.00 RUB).","next_step":"Если в магазине заказ не оплачен, сверьте статус заказа и получение уведомления об оплате. Проверьте возвращённые позиции в заказе и черновик. Не обещайте точную дату зачисления банком.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 3000.00 RUB успешен. Статус заказа при необходимости проверим отдельно. По платежу уже выполнен частичный возврат на сумму 900.00 RUB (остаток по платежу 2100.00 RUB)."},"payment+refunds":{"order_id":"DEMO-1043","mode":"demo","intent":"payment","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"paid","status_label":"оплачен","amount":"3000.00"},"invoice":null,"payment":{"status":"succeeded","amount":"3000.00","currency":"RUB","created_at":"2026-12-05T09:40:00.000Z"},"refunds":[{"status":"succeeded","amount":"900.00","currency":"RUB","created_at":"2026-12-05T10:50:00.000Z"}],"receipts":[],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов"],"conclusion":"По данным платёжной системы, платёж на 3000.00 RUB успешен. По платежу уже выполнен частичный возврат на сумму 900.00 RUB (остаток по платежу 2100.00 RUB).","next_step":"Если в магазине заказ не оплачен, сверьте статус заказа и получение уведомления об оплате. Проверьте возвращённые позиции в заказе и черновик. Не обещайте точную дату зачисления банком.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 3000.00 RUB успешен. Статус заказа при необходимости проверим отдельно. По платежу уже выполнен частичный возврат на сумму 900.00 RUB (остаток по платежу 2100.00 RUB)."},"payment+receipts":{"order_id":"DEMO-1043","mode":"demo","intent":"payment","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"paid","status_label":"оплачен","amount":"3000.00"},"invoice":null,"payment":{"status":"succeeded","amount":"3000.00","currency":"RUB","created_at":"2026-12-05T09:40:00.000Z"},"refunds":[{"status":"succeeded","amount":"900.00","currency":"RUB","created_at":"2026-12-05T10:50:00.000Z"}],"receipts":[{"type":"payment","status":"succeeded","fiscal_document_number":"40830"},{"type":"refund","status":"succeeded","fiscal_document_number":"40855"}],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов","Демо-данные: get_receipts"],"conclusion":"По данным платёжной системы, платёж на 3000.00 RUB успешен. По платежу уже выполнен частичный возврат на сумму 900.00 RUB (остаток по платежу 2100.00 RUB). Фискализация 54-ФЗ: чек прихода зарегистрирован (ФД №40830); чек возврата зарегистрирован (ФД №40855).","next_step":"Если в магазине заказ не оплачен, сверьте статус заказа и получение уведомления об оплате. Проверьте возвращённые позиции в заказе и черновик. Не обещайте точную дату зачисления банком. Фискальный чек зарегистрирован; при необходимости передайте покупателю реквизиты чека.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 3000.00 RUB успешен. Статус заказа при необходимости проверим отдельно. По платежу уже выполнен частичный возврат на сумму 900.00 RUB (остаток по платежу 2100.00 RUB). Фискализация 54-ФЗ: чек прихода зарегистрирован (ФД №40830); чек возврата зарегистрирован (ФД №40855)."},"payment+refunds+receipts":{"order_id":"DEMO-1043","mode":"demo","intent":"payment","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"paid","status_label":"оплачен","amount":"3000.00"},"invoice":null,"payment":{"status":"succeeded","amount":"3000.00","currency":"RUB","created_at":"2026-12-05T09:40:00.000Z"},"refunds":[{"status":"succeeded","amount":"900.00","currency":"RUB","created_at":"2026-12-05T10:50:00.000Z"}],"receipts":[{"type":"payment","status":"succeeded","fiscal_document_number":"40830"},{"type":"refund","status":"succeeded","fiscal_document_number":"40855"}],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов","Демо-данные: get_receipts"],"conclusion":"По данным платёжной системы, платёж на 3000.00 RUB успешен. По платежу уже выполнен частичный возврат на сумму 900.00 RUB (остаток по платежу 2100.00 RUB). Фискализация 54-ФЗ: чек прихода зарегистрирован (ФД №40830); чек возврата зарегистрирован (ФД №40855).","next_step":"Если в магазине заказ не оплачен, сверьте статус заказа и получение уведомления об оплате. Проверьте возвращённые позиции в заказе и черновик. Не обещайте точную дату зачисления банком. Фискальный чек зарегистрирован; при необходимости передайте покупателю реквизиты чека.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 3000.00 RUB успешен. Статус заказа при необходимости проверим отдельно. По платежу уже выполнен частичный возврат на сумму 900.00 RUB (остаток по платежу 2100.00 RUB). Фискализация 54-ФЗ: чек прихода зарегистрирован (ФД №40830); чек возврата зарегистрирован (ФД №40855)."},"refund+refunds":{"order_id":"DEMO-1043","mode":"demo","intent":"refund","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"paid","status_label":"оплачен","amount":"3000.00"},"invoice":null,"payment":{"status":"succeeded","amount":"3000.00","currency":"RUB","created_at":"2026-12-05T09:40:00.000Z"},"refunds":[{"status":"succeeded","amount":"900.00","currency":"RUB","created_at":"2026-12-05T10:50:00.000Z"}],"receipts":[],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов"],"conclusion":"Частичный возврат: 900.00 RUB.","next_step":"Проверьте возвращённые позиции в заказе и черновик. Не обещайте точную дату зачисления банком.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 3000.00 RUB успешен. Частичный возврат: 900.00 RUB."},"refund+refunds+receipts":{"order_id":"DEMO-1043","mode":"demo","intent":"refund","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"paid","status_label":"оплачен","amount":"3000.00"},"invoice":null,"payment":{"status":"succeeded","amount":"3000.00","currency":"RUB","created_at":"2026-12-05T09:40:00.000Z"},"refunds":[{"status":"succeeded","amount":"900.00","currency":"RUB","created_at":"2026-12-05T10:50:00.000Z"}],"receipts":[{"type":"payment","status":"succeeded","fiscal_document_number":"40830"},{"type":"refund","status":"succeeded","fiscal_document_number":"40855"}],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов","Демо-данные: get_receipts"],"conclusion":"Частичный возврат: 900.00 RUB. Фискализация 54-ФЗ: чек прихода зарегистрирован (ФД №40830); чек возврата зарегистрирован (ФД №40855).","next_step":"Проверьте возвращённые позиции в заказе и черновик. Не обещайте точную дату зачисления банком. Фискальный чек зарегистрирован; при необходимости передайте покупателю реквизиты чека.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 3000.00 RUB успешен. Частичный возврат: 900.00 RUB. Фискализация 54-ФЗ: чек прихода зарегистрирован (ФД №40830); чек возврата зарегистрирован (ФД №40855)."},"receipt+receipts":{"order_id":"DEMO-1043","mode":"demo","intent":"receipt","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"paid","status_label":"оплачен","amount":"3000.00"},"invoice":null,"payment":{"status":"succeeded","amount":"3000.00","currency":"RUB","created_at":"2026-12-05T09:40:00.000Z"},"refunds":[{"status":"succeeded","amount":"900.00","currency":"RUB","created_at":"2026-12-05T10:50:00.000Z"}],"receipts":[{"type":"payment","status":"succeeded","fiscal_document_number":"40830"},{"type":"refund","status":"succeeded","fiscal_document_number":"40855"}],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов","Демо-данные: get_receipts"],"conclusion":"По данным платёжной системы, платёж на 3000.00 RUB успешен. Фискализация 54-ФЗ: чек прихода зарегистрирован (ФД №40830); чек возврата зарегистрирован (ФД №40855).","next_step":"Фискальный чек зарегистрирован; при необходимости передайте покупателю реквизиты чека.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 3000.00 RUB успешен. Фискализация 54-ФЗ: чек прихода зарегистрирован (ФД №40830); чек возврата зарегистрирован (ФД №40855)."},"receipt+refunds+receipts":{"order_id":"DEMO-1043","mode":"demo","intent":"receipt","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"paid","status_label":"оплачен","amount":"3000.00"},"invoice":null,"payment":{"status":"succeeded","amount":"3000.00","currency":"RUB","created_at":"2026-12-05T09:40:00.000Z"},"refunds":[{"status":"succeeded","amount":"900.00","currency":"RUB","created_at":"2026-12-05T10:50:00.000Z"}],"receipts":[{"type":"payment","status":"succeeded","fiscal_document_number":"40830"},{"type":"refund","status":"succeeded","fiscal_document_number":"40855"}],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов","Демо-данные: get_receipts"],"conclusion":"По данным платёжной системы, платёж на 3000.00 RUB успешен. Фискализация 54-ФЗ: чек прихода зарегистрирован (ФД №40830); чек возврата зарегистрирован (ФД №40855).","next_step":"Фискальный чек зарегистрирован; при необходимости передайте покупателю реквизиты чека.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 3000.00 RUB успешен. Фискализация 54-ФЗ: чек прихода зарегистрирован (ФД №40830); чек возврата зарегистрирован (ФД №40855)."},"duplicate":{"order_id":"DEMO-1043","mode":"demo","intent":"duplicate","verdict":"incomplete","llm":"fixture","draft_source":"template","order_context":{"status":"paid","status_label":"оплачен","amount":"3000.00"},"invoice":null,"payment":{"status":"succeeded","amount":"3000.00","currency":"RUB","created_at":"2026-12-05T09:40:00.000Z"},"refunds":[],"receipts":[],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: get_payments"],"conclusion":"Найден один привязанный платёж (3000.00 RUB, успешен); повторное списание не подтверждено.","next_step":"Проверьте возможную вторую операцию в личном кабинете ЮKassa по дате и сумме. Не запрашивайте у покупателя полный номер карты или коды подтверждения.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 3000.00 RUB успешен. Чтобы проверить возможное повторное списание, уточните дату и время второй операции из банковского уведомления."}},"DEMO-1044":{"payment":{"order_id":"DEMO-1044","mode":"demo","intent":"payment","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"unpaid","status_label":"не оплачен","amount":"2450.00"},"invoice":null,"payment":{"status":"waiting_for_capture","amount":"2450.00","currency":"RUB","created_at":"2026-12-05T11:05:00.000Z"},"refunds":[],"receipts":[],"sources":["CSV: заказ → платёж","Демо-данные: get_payment"],"conclusion":"По данным платёжной системы, платёж на 2450.00 RUB ожидает подтверждения магазином (холд).","next_step":"Средства захолдированы (waiting_for_capture): проверьте этап подтверждения списания (capture) на стороне магазина. Не сообщайте, что оплата завершена, и не просите оплатить повторно.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 2450.00 RUB ожидает подтверждения магазином (холд). Статус заказа при необходимости проверим отдельно."},"payment+refunds":{"order_id":"DEMO-1044","mode":"demo","intent":"payment","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"unpaid","status_label":"не оплачен","amount":"2450.00"},"invoice":null,"payment":{"status":"waiting_for_capture","amount":"2450.00","currency":"RUB","created_at":"2026-12-05T11:05:00.000Z"},"refunds":[],"receipts":[],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов"],"conclusion":"По данным платёжной системы, платёж на 2450.00 RUB ожидает подтверждения магазином (холд). Средства находятся в холде и окончательно не списаны; отдельный возврат в ЮKassa не оформлялся.","next_step":"Средства захолдированы (waiting_for_capture): проверьте этап подтверждения списания (capture) на стороне магазина. Не сообщайте, что оплата завершена, и не просите оплатить повторно. Платёж в статусе waiting_for_capture (холд): если заказ отменяется, отмените удержание (cancel) на стороне магазина вместо возврата; если заказ выполняется — подтвердите списание (capture).","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 2450.00 RUB ожидает подтверждения магазином (холд). Статус заказа при необходимости проверим отдельно. Средства находятся в холде и окончательно не списаны; отдельный возврат в ЮKassa не оформлялся."},"payment+receipts":{"order_id":"DEMO-1044","mode":"demo","intent":"payment","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"unpaid","status_label":"не оплачен","amount":"2450.00"},"invoice":null,"payment":{"status":"waiting_for_capture","amount":"2450.00","currency":"RUB","created_at":"2026-12-05T11:05:00.000Z"},"refunds":[],"receipts":[],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: get_receipts"],"conclusion":"По данным платёжной системы, платёж на 2450.00 RUB ожидает подтверждения магазином (холд). Зарегистрированные чеки 54-ФЗ по этому платежу в ЮKassa не найдены.","next_step":"Средства захолдированы (waiting_for_capture): проверьте этап подтверждения списания (capture) на стороне магазина. Не сообщайте, что оплата завершена, и не просите оплатить повторно. Проверьте настройки раздела «Онлайн-касса» или внешнюю кассовую систему магазина.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 2450.00 RUB ожидает подтверждения магазином (холд). Статус заказа при необходимости проверим отдельно. Зарегистрированные чеки 54-ФЗ по этому платежу в ЮKassa не найдены."},"payment+refunds+receipts":{"order_id":"DEMO-1044","mode":"demo","intent":"payment","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"unpaid","status_label":"не оплачен","amount":"2450.00"},"invoice":null,"payment":{"status":"waiting_for_capture","amount":"2450.00","currency":"RUB","created_at":"2026-12-05T11:05:00.000Z"},"refunds":[],"receipts":[],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов","Демо-данные: get_receipts"],"conclusion":"По данным платёжной системы, платёж на 2450.00 RUB ожидает подтверждения магазином (холд). Средства находятся в холде и окончательно не списаны; отдельный возврат в ЮKassa не оформлялся. Зарегистрированные чеки 54-ФЗ по этому платежу в ЮKassa не найдены.","next_step":"Средства захолдированы (waiting_for_capture): проверьте этап подтверждения списания (capture) на стороне магазина. Не сообщайте, что оплата завершена, и не просите оплатить повторно. Платёж в статусе waiting_for_capture (холд): если заказ отменяется, отмените удержание (cancel) на стороне магазина вместо возврата; если заказ выполняется — подтвердите списание (capture). Проверьте настройки раздела «Онлайн-касса» или внешнюю кассовую систему магазина.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 2450.00 RUB ожидает подтверждения магазином (холд). Статус заказа при необходимости проверим отдельно. Средства находятся в холде и окончательно не списаны; отдельный возврат в ЮKassa не оформлялся. Зарегистрированные чеки 54-ФЗ по этому платежу в ЮKassa не найдены."},"refund+refunds":{"order_id":"DEMO-1044","mode":"demo","intent":"refund","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"unpaid","status_label":"не оплачен","amount":"2450.00"},"invoice":null,"payment":{"status":"waiting_for_capture","amount":"2450.00","currency":"RUB","created_at":"2026-12-05T11:05:00.000Z"},"refunds":[],"receipts":[],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов"],"conclusion":"По данным платёжной системы, платёж на 2450.00 RUB ожидает подтверждения магазином (холд). Средства находятся в холде и окончательно не списаны; отдельный возврат в ЮKassa не оформлялся.","next_step":"Платёж в статусе waiting_for_capture (холд): если заказ отменяется, отмените удержание (cancel) на стороне магазина вместо возврата; если заказ выполняется — подтвердите списание (capture).","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 2450.00 RUB ожидает подтверждения магазином (холд). Средства находятся в холде и окончательно не списаны; отдельный возврат в ЮKassa не оформлялся."},"refund+refunds+receipts":{"order_id":"DEMO-1044","mode":"demo","intent":"refund","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"unpaid","status_label":"не оплачен","amount":"2450.00"},"invoice":null,"payment":{"status":"waiting_for_capture","amount":"2450.00","currency":"RUB","created_at":"2026-12-05T11:05:00.000Z"},"refunds":[],"receipts":[],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов","Демо-данные: get_receipts"],"conclusion":"По данным платёжной системы, платёж на 2450.00 RUB ожидает подтверждения магазином (холд). Средства находятся в холде и окончательно не списаны; отдельный возврат в ЮKassa не оформлялся. Зарегистрированные чеки 54-ФЗ по этому платежу в ЮKassa не найдены.","next_step":"Платёж в статусе waiting_for_capture (холд): если заказ отменяется, отмените удержание (cancel) на стороне магазина вместо возврата; если заказ выполняется — подтвердите списание (capture). Проверьте настройки раздела «Онлайн-касса» или внешнюю кассовую систему магазина.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 2450.00 RUB ожидает подтверждения магазином (холд). Средства находятся в холде и окончательно не списаны; отдельный возврат в ЮKassa не оформлялся. Зарегистрированные чеки 54-ФЗ по этому платежу в ЮKassa не найдены."},"receipt+receipts":{"order_id":"DEMO-1044","mode":"demo","intent":"receipt","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"unpaid","status_label":"не оплачен","amount":"2450.00"},"invoice":null,"payment":{"status":"waiting_for_capture","amount":"2450.00","currency":"RUB","created_at":"2026-12-05T11:05:00.000Z"},"refunds":[],"receipts":[],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: get_receipts"],"conclusion":"По данным платёжной системы, платёж на 2450.00 RUB ожидает подтверждения магазином (холд). Зарегистрированные чеки 54-ФЗ по этому платежу в ЮKassa не найдены.","next_step":"Проверьте настройки раздела «Онлайн-касса» или внешнюю кассовую систему магазина.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 2450.00 RUB ожидает подтверждения магазином (холд). Зарегистрированные чеки 54-ФЗ по этому платежу в ЮKassa не найдены."},"receipt+refunds+receipts":{"order_id":"DEMO-1044","mode":"demo","intent":"receipt","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"unpaid","status_label":"не оплачен","amount":"2450.00"},"invoice":null,"payment":{"status":"waiting_for_capture","amount":"2450.00","currency":"RUB","created_at":"2026-12-05T11:05:00.000Z"},"refunds":[],"receipts":[],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов","Демо-данные: get_receipts"],"conclusion":"По данным платёжной системы, платёж на 2450.00 RUB ожидает подтверждения магазином (холд). Зарегистрированные чеки 54-ФЗ по этому платежу в ЮKassa не найдены.","next_step":"Проверьте настройки раздела «Онлайн-касса» или внешнюю кассовую систему магазина.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 2450.00 RUB ожидает подтверждения магазином (холд). Зарегистрированные чеки 54-ФЗ по этому платежу в ЮKassa не найдены."},"duplicate":{"order_id":"DEMO-1044","mode":"demo","intent":"duplicate","verdict":"incomplete","llm":"fixture","draft_source":"template","order_context":{"status":"unpaid","status_label":"не оплачен","amount":"2450.00"},"invoice":null,"payment":{"status":"waiting_for_capture","amount":"2450.00","currency":"RUB","created_at":"2026-12-05T11:05:00.000Z"},"refunds":[],"receipts":[],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: get_payments"],"conclusion":"Найден один привязанный платёж (2450.00 RUB, ожидает подтверждения магазином (холд)); повторное списание не подтверждено.","next_step":"Проверьте возможную вторую операцию в личном кабинете ЮKassa по дате и сумме. Не запрашивайте у покупателя полный номер карты или коды подтверждения.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 2450.00 RUB ожидает подтверждения магазином (холд). Чтобы проверить возможное повторное списание, уточните дату и время второй операции из банковского уведомления."}},"DEMO-1045":{"payment":{"order_id":"DEMO-1045","mode":"demo","intent":"payment","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"unpaid","status_label":"не оплачен","amount":"1800.00"},"invoice":{"status":"pending","amount":"1800.00","currency":"RUB"},"payment":null,"refunds":[],"receipts":[],"sources":["CSV: заказ → счёт","Демо-данные: get_invoice"],"conclusion":"По заказу выставлен счёт на сумму 1800.00 RUB: выставлен и ожидает оплаты; связанный платёж пока не создан.","next_step":"Счёт ещё не оплачен в ЮKassa. Проверьте срок действия счёта; если покупатель утверждает, что оплатил, уточните чек или способ оплаты.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, счёт по вашему заказу на сумму 1800.00 RUB выставлен и ожидает оплаты, поступление оплаты по нему не зафиксировано."},"payment+refunds":{"order_id":"DEMO-1045","mode":"demo","intent":"payment","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"unpaid","status_label":"не оплачен","amount":"1800.00"},"invoice":{"status":"pending","amount":"1800.00","currency":"RUB"},"payment":null,"refunds":[],"receipts":[],"sources":["CSV: заказ → счёт","Демо-данные: get_invoice"],"conclusion":"По заказу выставлен счёт на сумму 1800.00 RUB: выставлен и ожидает оплаты; связанный платёж пока не создан.","next_step":"Счёт ещё не оплачен в ЮKassa. Проверьте срок действия счёта; если покупатель утверждает, что оплатил, уточните чек или способ оплаты.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, счёт по вашему заказу на сумму 1800.00 RUB выставлен и ожидает оплаты, поступление оплаты по нему не зафиксировано."},"payment+receipts":{"order_id":"DEMO-1045","mode":"demo","intent":"payment","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"unpaid","status_label":"не оплачен","amount":"1800.00"},"invoice":{"status":"pending","amount":"1800.00","currency":"RUB"},"payment":null,"refunds":[],"receipts":[],"sources":["CSV: заказ → счёт","Демо-данные: get_invoice"],"conclusion":"По заказу выставлен счёт на сумму 1800.00 RUB: выставлен и ожидает оплаты; связанный платёж пока не создан.","next_step":"Счёт ещё не оплачен в ЮKassa. Проверьте срок действия счёта; если покупатель утверждает, что оплатил, уточните чек или способ оплаты.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, счёт по вашему заказу на сумму 1800.00 RUB выставлен и ожидает оплаты, поступление оплаты по нему не зафиксировано."},"payment+refunds+receipts":{"order_id":"DEMO-1045","mode":"demo","intent":"payment","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"unpaid","status_label":"не оплачен","amount":"1800.00"},"invoice":{"status":"pending","amount":"1800.00","currency":"RUB"},"payment":null,"refunds":[],"receipts":[],"sources":["CSV: заказ → счёт","Демо-данные: get_invoice"],"conclusion":"По заказу выставлен счёт на сумму 1800.00 RUB: выставлен и ожидает оплаты; связанный платёж пока не создан.","next_step":"Счёт ещё не оплачен в ЮKassa. Проверьте срок действия счёта; если покупатель утверждает, что оплатил, уточните чек или способ оплаты.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, счёт по вашему заказу на сумму 1800.00 RUB выставлен и ожидает оплаты, поступление оплаты по нему не зафиксировано."},"refund+refunds":{"order_id":"DEMO-1045","mode":"demo","intent":"refund","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"unpaid","status_label":"не оплачен","amount":"1800.00"},"invoice":{"status":"pending","amount":"1800.00","currency":"RUB"},"payment":null,"refunds":[],"receipts":[],"sources":["CSV: заказ → счёт","Демо-данные: get_invoice"],"conclusion":"По заказу выставлен счёт на сумму 1800.00 RUB: выставлен и ожидает оплаты; связанный платёж пока не создан.","next_step":"Счёт ещё не оплачен в ЮKassa. Проверьте срок действия счёта; если покупатель утверждает, что оплатил, уточните чек или способ оплаты.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, счёт по вашему заказу на сумму 1800.00 RUB выставлен и ожидает оплаты, поступление оплаты по нему не зафиксировано."},"refund+refunds+receipts":{"order_id":"DEMO-1045","mode":"demo","intent":"refund","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"unpaid","status_label":"не оплачен","amount":"1800.00"},"invoice":{"status":"pending","amount":"1800.00","currency":"RUB"},"payment":null,"refunds":[],"receipts":[],"sources":["CSV: заказ → счёт","Демо-данные: get_invoice"],"conclusion":"По заказу выставлен счёт на сумму 1800.00 RUB: выставлен и ожидает оплаты; связанный платёж пока не создан.","next_step":"Счёт ещё не оплачен в ЮKassa. Проверьте срок действия счёта; если покупатель утверждает, что оплатил, уточните чек или способ оплаты.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, счёт по вашему заказу на сумму 1800.00 RUB выставлен и ожидает оплаты, поступление оплаты по нему не зафиксировано."},"receipt+receipts":{"order_id":"DEMO-1045","mode":"demo","intent":"receipt","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"unpaid","status_label":"не оплачен","amount":"1800.00"},"invoice":{"status":"pending","amount":"1800.00","currency":"RUB"},"payment":null,"refunds":[],"receipts":[],"sources":["CSV: заказ → счёт","Демо-данные: get_invoice"],"conclusion":"По заказу выставлен счёт на сумму 1800.00 RUB: выставлен и ожидает оплаты; связанный платёж пока не создан.","next_step":"Счёт ещё не оплачен в ЮKassa. Проверьте срок действия счёта; если покупатель утверждает, что оплатил, уточните чек или способ оплаты.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, счёт по вашему заказу на сумму 1800.00 RUB выставлен и ожидает оплаты, поступление оплаты по нему не зафиксировано."},"receipt+refunds+receipts":{"order_id":"DEMO-1045","mode":"demo","intent":"receipt","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"unpaid","status_label":"не оплачен","amount":"1800.00"},"invoice":{"status":"pending","amount":"1800.00","currency":"RUB"},"payment":null,"refunds":[],"receipts":[],"sources":["CSV: заказ → счёт","Демо-данные: get_invoice"],"conclusion":"По заказу выставлен счёт на сумму 1800.00 RUB: выставлен и ожидает оплаты; связанный платёж пока не создан.","next_step":"Счёт ещё не оплачен в ЮKassa. Проверьте срок действия счёта; если покупатель утверждает, что оплатил, уточните чек или способ оплаты.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, счёт по вашему заказу на сумму 1800.00 RUB выставлен и ожидает оплаты, поступление оплаты по нему не зафиксировано."},"duplicate":{"order_id":"DEMO-1045","mode":"demo","intent":"duplicate","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"unpaid","status_label":"не оплачен","amount":"1800.00"},"invoice":{"status":"pending","amount":"1800.00","currency":"RUB"},"payment":null,"refunds":[],"receipts":[],"sources":["CSV: заказ → счёт","Демо-данные: get_invoice"],"conclusion":"По заказу выставлен счёт на сумму 1800.00 RUB: выставлен и ожидает оплаты; связанный платёж пока не создан.","next_step":"Счёт ещё не оплачен в ЮKassa. Проверьте срок действия счёта; если покупатель утверждает, что оплатил, уточните чек или способ оплаты.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, счёт по вашему заказу на сумму 1800.00 RUB выставлен и ожидает оплаты, поступление оплаты по нему не зафиксировано."}},"DEMO-1046":{"payment":{"order_id":"DEMO-1046","mode":"demo","intent":"payment","verdict":"mismatch","llm":"fixture","draft_source":"template","order_context":{"status":"canceled","status_label":"отменён","amount":"1990.00"},"invoice":null,"payment":{"status":"canceled","amount":"1990.00","currency":"RUB","cancellation_reason":"3d_secure_failed","created_at":"2026-12-05T12:10:00.000Z"},"refunds":[],"receipts":[],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов","Демо-данные: get_payments"],"conclusion":"По данным платёжной системы, платёж на 1990.00 RUB отменён. В близком интервале времени найден другой платёж на 1990.00 RUB (успешен) — возможна успешная повторная оплата.","next_step":"Причина отмены привязанного платежа: не пройдена проверка 3-D Secure. Не просите повторную оплату: проверьте в личном кабинете ЮKassa соседнюю успешную операцию на ту же сумму и привяжите её к заказу.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 1990.00 RUB отменён. Мы видим в системе ещё одну операцию на эту сумму и проверим её привязку к вашему заказу."},"payment+refunds":{"order_id":"DEMO-1046","mode":"demo","intent":"payment","verdict":"mismatch","llm":"fixture","draft_source":"template","order_context":{"status":"canceled","status_label":"отменён","amount":"1990.00"},"invoice":null,"payment":{"status":"canceled","amount":"1990.00","currency":"RUB","cancellation_reason":"3d_secure_failed","created_at":"2026-12-05T12:10:00.000Z"},"refunds":[],"receipts":[],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов","Демо-данные: get_payments"],"conclusion":"По данным платёжной системы, платёж на 1990.00 RUB отменён. В близком интервале времени найден другой платёж на 1990.00 RUB (успешен) — возможна успешная повторная оплата. Возврат в ЮKassa не требуется, так как сам платёж отменён и списания не произошло.","next_step":"Причина отмены привязанного платежа: не пройдена проверка 3-D Secure. Не просите повторную оплату: проверьте в личном кабинете ЮKassa соседнюю успешную операцию на ту же сумму и привяжите её к заказу. Платёж отменён в ЮKassa (средства магазином не списывались): оформлять возврат не нужно. Если банк временно блокировал сумму, холд снимается на стороне банка покупателя.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 1990.00 RUB отменён. Мы видим в системе ещё одну операцию на эту сумму и проверим её привязку к вашему заказу. Возврат в ЮKassa не требуется, так как сам платёж отменён и списания не произошло."},"payment+receipts":{"order_id":"DEMO-1046","mode":"demo","intent":"payment","verdict":"mismatch","llm":"fixture","draft_source":"template","order_context":{"status":"canceled","status_label":"отменён","amount":"1990.00"},"invoice":null,"payment":{"status":"canceled","amount":"1990.00","currency":"RUB","cancellation_reason":"3d_secure_failed","created_at":"2026-12-05T12:10:00.000Z"},"refunds":[],"receipts":[],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов","Демо-данные: get_receipts","Демо-данные: get_payments"],"conclusion":"По данным платёжной системы, платёж на 1990.00 RUB отменён. В близком интервале времени найден другой платёж на 1990.00 RUB (успешен) — возможна успешная повторная оплата. Зарегистрированные чеки 54-ФЗ по этому платежу в ЮKassa не найдены.","next_step":"Причина отмены привязанного платежа: не пройдена проверка 3-D Secure. Не просите повторную оплату: проверьте в личном кабинете ЮKassa соседнюю успешную операцию на ту же сумму и привяжите её к заказу. Проверьте настройки раздела «Онлайн-касса» или внешнюю кассовую систему магазина.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 1990.00 RUB отменён. Мы видим в системе ещё одну операцию на эту сумму и проверим её привязку к вашему заказу. Зарегистрированные чеки 54-ФЗ по этому платежу в ЮKassa не найдены."},"payment+refunds+receipts":{"order_id":"DEMO-1046","mode":"demo","intent":"payment","verdict":"mismatch","llm":"fixture","draft_source":"template","order_context":{"status":"canceled","status_label":"отменён","amount":"1990.00"},"invoice":null,"payment":{"status":"canceled","amount":"1990.00","currency":"RUB","cancellation_reason":"3d_secure_failed","created_at":"2026-12-05T12:10:00.000Z"},"refunds":[],"receipts":[],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов","Демо-данные: get_receipts","Демо-данные: get_payments"],"conclusion":"По данным платёжной системы, платёж на 1990.00 RUB отменён. В близком интервале времени найден другой платёж на 1990.00 RUB (успешен) — возможна успешная повторная оплата. Возврат в ЮKassa не требуется, так как сам платёж отменён и списания не произошло. Зарегистрированные чеки 54-ФЗ по этому платежу в ЮKassa не найдены.","next_step":"Причина отмены привязанного платежа: не пройдена проверка 3-D Secure. Не просите повторную оплату: проверьте в личном кабинете ЮKassa соседнюю успешную операцию на ту же сумму и привяжите её к заказу. Платёж отменён в ЮKassa (средства магазином не списывались): оформлять возврат не нужно. Если банк временно блокировал сумму, холд снимается на стороне банка покупателя. Проверьте настройки раздела «Онлайн-касса» или внешнюю кассовую систему магазина.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 1990.00 RUB отменён. Мы видим в системе ещё одну операцию на эту сумму и проверим её привязку к вашему заказу. Возврат в ЮKassa не требуется, так как сам платёж отменён и списания не произошло. Зарегистрированные чеки 54-ФЗ по этому платежу в ЮKassa не найдены."},"refund+refunds":{"order_id":"DEMO-1046","mode":"demo","intent":"refund","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"canceled","status_label":"отменён","amount":"1990.00"},"invoice":null,"payment":{"status":"canceled","amount":"1990.00","currency":"RUB","cancellation_reason":"3d_secure_failed","created_at":"2026-12-05T12:10:00.000Z"},"refunds":[],"receipts":[],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов"],"conclusion":"По данным платёжной системы, платёж на 1990.00 RUB отменён. Возврат в ЮKassa не требуется, так как сам платёж отменён и списания не произошло.","next_step":"Платёж отменён в ЮKassa (средства магазином не списывались): оформлять возврат не нужно. Если банк временно блокировал сумму, холд снимается на стороне банка покупателя.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 1990.00 RUB отменён. Возврат в ЮKassa не требуется, так как сам платёж отменён и списания не произошло."},"refund+refunds+receipts":{"order_id":"DEMO-1046","mode":"demo","intent":"refund","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"canceled","status_label":"отменён","amount":"1990.00"},"invoice":null,"payment":{"status":"canceled","amount":"1990.00","currency":"RUB","cancellation_reason":"3d_secure_failed","created_at":"2026-12-05T12:10:00.000Z"},"refunds":[],"receipts":[],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов","Демо-данные: get_receipts"],"conclusion":"По данным платёжной системы, платёж на 1990.00 RUB отменён. Возврат в ЮKassa не требуется, так как сам платёж отменён и списания не произошло. Зарегистрированные чеки 54-ФЗ по этому платежу в ЮKassa не найдены.","next_step":"Платёж отменён в ЮKassa (средства магазином не списывались): оформлять возврат не нужно. Если банк временно блокировал сумму, холд снимается на стороне банка покупателя. Проверьте настройки раздела «Онлайн-касса» или внешнюю кассовую систему магазина.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 1990.00 RUB отменён. Возврат в ЮKassa не требуется, так как сам платёж отменён и списания не произошло. Зарегистрированные чеки 54-ФЗ по этому платежу в ЮKassa не найдены."},"receipt+receipts":{"order_id":"DEMO-1046","mode":"demo","intent":"receipt","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"canceled","status_label":"отменён","amount":"1990.00"},"invoice":null,"payment":{"status":"canceled","amount":"1990.00","currency":"RUB","cancellation_reason":"3d_secure_failed","created_at":"2026-12-05T12:10:00.000Z"},"refunds":[],"receipts":[],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов","Демо-данные: get_receipts"],"conclusion":"По данным платёжной системы, платёж на 1990.00 RUB отменён. Зарегистрированные чеки 54-ФЗ по этому платежу в ЮKassa не найдены.","next_step":"Проверьте настройки раздела «Онлайн-касса» или внешнюю кассовую систему магазина.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 1990.00 RUB отменён. Зарегистрированные чеки 54-ФЗ по этому платежу в ЮKassa не найдены."},"receipt+refunds+receipts":{"order_id":"DEMO-1046","mode":"demo","intent":"receipt","verdict":"confirmed","llm":"fixture","draft_source":"template","order_context":{"status":"canceled","status_label":"отменён","amount":"1990.00"},"invoice":null,"payment":{"status":"canceled","amount":"1990.00","currency":"RUB","cancellation_reason":"3d_secure_failed","created_at":"2026-12-05T12:10:00.000Z"},"refunds":[],"receipts":[],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: список возвратов","Демо-данные: get_receipts"],"conclusion":"По данным платёжной системы, платёж на 1990.00 RUB отменён. Зарегистрированные чеки 54-ФЗ по этому платежу в ЮKassa не найдены.","next_step":"Проверьте настройки раздела «Онлайн-касса» или внешнюю кассовую систему магазина.","draft":"Здравствуйте! Понимаем ваше беспокойство. По данным платёжной системы, платёж на 1990.00 RUB отменён. Зарегистрированные чеки 54-ФЗ по этому платежу в ЮKassa не найдены."},"duplicate":{"order_id":"DEMO-1046","mode":"demo","intent":"duplicate","verdict":"mismatch","llm":"fixture","draft_source":"template","order_context":{"status":"canceled","status_label":"отменён","amount":"1990.00"},"invoice":null,"payment":{"status":"canceled","amount":"1990.00","currency":"RUB","cancellation_reason":"3d_secure_failed","created_at":"2026-12-05T12:10:00.000Z"},"refunds":[],"receipts":[],"sources":["CSV: заказ → платёж","Демо-данные: get_payment","Демо-данные: get_payments"],"conclusion":"Привязанный к заказу платёж на 1990.00 RUB отменён (списания по нему не было), а в интервале ±30 минут найден 1 активный платёж на ту же сумму (успешен) — вероятно, повторная оплата, а не двойное списание.","next_step":"Привязанный платёж отменён, поэтому возврат дубля оформлять не нужно: проверьте соседнюю успешную операцию в личном кабинете ЮKassa и привяжите её к заказу.","draft":"Здравствуйте! Понимаем ваше беспокойство. Первая попытка оплаты на 1990.00 RUB была отменена без списания, а в платёжной системе зафиксирована 1 активная операция на эту сумму (успешен). Мы проверим её привязку к заказу."}}},"missing":{"order_id":"DEMO-999","mode":"demo","intent":"payment","verdict":"missing_order","llm":"not_used","draft_source":"template","order_context":null,"invoice":null,"payment":null,"refunds":[],"receipts":[],"sources":[],"conclusion":"Заказ не найден в загруженной таблице.","next_step":"Сверьте номер заказа в обращении или обновите CSV-выгрузку магазина. Не обещайте возврат и не подтверждайте оплату без связки.","draft":"Здравствуйте! Уточните, пожалуйста, номер заказа, чтобы мы проверили статус операции в платёжной системе."}};
+ const DUP=["дважды","двойн","два раза","повторн","дубл","два платеж","два списан","две оплат","два заказ","duplicate"];
+ const REF=["возврат","верн","деньги обратно","refund"];
+ const RCP=["чек","фискал","квитанц","54-фз","офд","receipt"];
+ const ALLOWED=new Set(["order_id","payment_id","invoice_id","order_status","order_amount"]);
+ const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+ const INV_RE=/^[A-Za-z0-9][A-Za-z0-9_-]{5,127}$/;
+ const ORD_RE=/^[A-Za-zА-Яа-яЁё0-9][\w.-]{0,63}$/u;
+
+ function pickKey(question){
+  const q=String(question||"").toLowerCase();
+  const hasDup=DUP.some(w=>q.includes(w));
+  const hasRef=REF.some(w=>q.includes(w));
+  const hasRcp=RCP.some(w=>q.includes(w));
+  if(hasDup)return "duplicate";
+  const intent=hasRef?"refund":(hasRcp?"receipt":"payment");
+  const checks=[];
+  if(intent==="refund"||hasRef)checks.push("refunds");
+  if(intent==="receipt"||hasRcp)checks.push("receipts");
+  return checks.length?intent+"+"+checks.join("+"):intent;
+ }
+
+ function previewCSV(text){
+  const clean=String(text||"").replace(/^\ufeff/,"").trim();
+  if(!clean)throw Error("В CSV нет заказов.");
+  const lines=clean.split(/\r?\n/).filter(Boolean);
+  if(lines.length<2)throw Error("В CSV нет заказов.");
+  const sep=(lines[0].split(";").length>lines[0].split(",").length)?";":",";
+  const cols=lines[0].split(sep).map(s=>s.trim());
+  if(!cols.includes("order_id")||(!cols.includes("payment_id")&&!cols.includes("invoice_id"))||cols.some(c=>!ALLOWED.has(c))||new Set(cols).size!==cols.length){
+   throw Error("Допустимы столбцы order_id, payment_id и опционально invoice_id, order_status, order_amount (без ПДн и карт).");
+  }
+  const seenOrders=new Set(),seenPay=new Set(),seenInv=new Set();
+  for(let i=1;i<lines.length;i++){
+   const parts=lines[i].split(sep).map(s=>s.trim());
+   if(parts.length!==cols.length)throw Error("Некорректное число столбцов: строка "+(i+1)+".");
+   const row=Object.fromEntries(cols.map((c,idx)=>[c,parts[idx]]));
+   const oid=(row.order_id||"").toUpperCase();
+   if(!ORD_RE.test(oid)||seenOrders.has(oid))throw Error("Недопустимый или повторный номер заказа: строка "+(i+1)+".");
+   seenOrders.add(oid);
+   const pid=row.payment_id||"",inv=row.invoice_id||"";
+   if(!pid&&!inv)throw Error("Укажите payment_id или invoice_id: строка "+(i+1)+".");
+   if(pid){if(!UUID_RE.test(pid)||seenPay.has(pid.toLowerCase()))throw Error("Некорректный или повторный payment_id: строка "+(i+1)+".");seenPay.add(pid.toLowerCase());}
+   if(inv){if(!INV_RE.test(inv)||seenInv.has(inv))throw Error("Некорректный или повторный invoice_id: строка "+(i+1)+".");seenInv.add(inv);}
+  }
+  return seenOrders.size;
+ }
+
+ function jsonResp(obj,status=200){
+  return new Response(JSON.stringify(obj),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
+ }
+
+ const origFetch=window.fetch.bind(window);
+ window.fetch=async(input,init={})=>{
+  const url=typeof input==="string"?input:(input&&input.url)||"";
+  if(url.endsWith("/api/config"))return jsonResp(DATA.config);
+  if(url.endsWith("/api/analyze")){
+   await new Promise(r=>setTimeout(r,140));
+   const body=JSON.parse(init.body||"{}");
+   const oid=String(body.order_id||"").trim().toUpperCase();
+   const q=String(body.question||"").trim();
+   if(!oid||q.length<3)return jsonResp({error:"Некорректные данные запроса."},422);
+   if(DATA.matrix[oid]){
+    const key=pickKey(q);
+    return jsonResp(DATA.matrix[oid][key]||DATA.matrix[oid].payment);
+   }
+   return jsonResp(Object.assign({},DATA.missing,{order_id:oid}));
+  }
+  if(url.endsWith("/api/orders/import")){
+   const body=JSON.parse(init.body||"{}");
+   if(body.apply){
+    return jsonResp({error:"В публичном демо-стенде замена общей таблицы отключена, чтобы сохранить сценарии для всех участников. Предпроверка CSV доступна."},403);
+   }
+   try{
+    const cnt=previewCSV(body.csv_text);
+    return jsonResp({order_count:cnt,applied:false});
+   }catch(ex){
+    return jsonResp({error:ex.message||"Не удалось прочитать CSV."},422);
+   }
+  }
+  return origFetch(input,init);
+ };
+})();
+</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const examples=[
+ ["DEMO-1042","Рассинхрон оплаты","Деньги списались, но магазин пишет, что заказ не оплачен. Платёж прошёл?"],
+ ["DEMO-1043","Частичный возврат + чек","Сделали возврат, но пришла только часть суммы. Что вернули по заказу и есть ли чек?"],
+ ["DEMO-1044","Холд Capture","Деньги заморозили на карте, почему заказ до сих пор висит не оплаченным?"],
+ ["DEMO-1045","Выставленный счёт","Мне выставили счёт на оплату заказа, проверьте его актуальный статус."],
+ ["DEMO-1046","Повторная оплата","Первая попытка оплаты не прошла, я оплатил со второго раза, а заказ отменён!"],
+ ["DEMO-999","Заказ не найден","Проверьте оплату, пожалуйста. Какой сейчас статус заказа?"]
+];
+const states={
+ succeeded:["Успешен","ok"],
+ pending:["Ожидает оплаты","warn"],
+ waiting_for_capture:["Холд (ожидает capture)","warn"],
+ canceled:["Отменён","err"],
+ cancelled:["Отменён","err"],
+ refunded:["Возврат оформлен","info"],
+ unpaid:["Не оплачен","warn"],
+ paid:["Оплачен","ok"]
+};
+const receiptStates={
+ succeeded:["Зарегистрирован","ok"],
+ pending:["В обработке кассы","warn"],
+ canceled:["Ошибка регистрации","err"]
+};
+const intents={
+ payment:"Доказательная база · оплата",
+ refund:"Доказательная база · возврат",
+ receipt:"Доказательная база · чек 54-ФЗ",
+ duplicate:"Проверка повторного списания"
+};
+const verdicts={
+ confirmed:["Факты сходятся","ok"],
+ mismatch:["Расхождение систем","warn"],
+ incomplete:["Нужна ручная сверка","info"],
+ unverified:["Источник недоступен","err"],
+ missing_order:["Нет связки в CSV","neutral"]
+};
+
+let originalDraft="";
+let pendingCSV=null;
+let importBusy=false;
+const maxCSVBytes=256*1024;
+
+const isDemo=mode=>["demo","fixtures","fixture","mock","sample","offline"].includes(String(mode||"").toLowerCase());
+
+function formatMoney(val,cur="RUB"){
+ if(val==null||val==="")return "";
+ const n=Number(val);
+ if(!Number.isFinite(n))return String(val);
+ try{
+  return new Intl.NumberFormat("ru-RU",{style:"currency",currency:String(cur||"RUB"),minimumFractionDigits:2,maximumFractionDigits:2}).format(n);
+ }catch{
+  return new Intl.NumberFormat("ru-RU",{minimumFractionDigits:2,maximumFractionDigits:2}).format(n)+(cur?" "+cur:"");
+ }
+}
+
+function humanizeAmounts(text){
+ if(!text)return "";
+ return String(text).replace(/\b(\d{1,12}(?:\.\d{1,2})?)\s+([A-Z]{3})\b/g,(_,num,cur)=>formatMoney(num,cur));
+}
+
+function write(id,val){$(id).textContent=val==null?"":String(val);}
+
+function makePill(label,tone){
+ const span=document.createElement("span");
+ span.className="pill"+(tone&&tone!=="neutral"?" "+tone:"");
+ const dot=document.createElement("span");
+ dot.className="pill-dot";
+ const txt=document.createElement("span");
+ txt.textContent=label;
+ span.append(dot,txt);
+ return span;
+}
+
+function addLedgerRow(container,label,badgeLabel,badgeTone,rightText,rightClass="strong"){
+ const row=document.createElement("div");
+ row.className="ledger-row";
+ row.setAttribute("role","listitem");
+ const c1=document.createElement("span");
+ c1.className="ledger-label";
+ c1.textContent=label;
+ const c2=document.createElement("span");
+ c2.append(makePill(badgeLabel,badgeTone));
+ const c3=document.createElement("span");
+ c3.className="ledger-value num "+rightClass;
+ c3.textContent=rightText;
+ row.append(c1,c2,c3);
+ container.append(row);
+}
+
+function splitSteps(text){
+ const raw=humanizeAmounts(text||"").trim();
+ if(!raw)return ["Проверьте сведения вручную перед отправкой ответа."];
+ const parts=raw.split(/(?<=[.!?])\s+(?=[А-ЯA-ZЁ])/).map(s=>s.trim()).filter(Boolean);
+ return parts.length?parts:[raw];
+}
+
+function sampleChip(order,label,question){
+ const b=document.createElement("button");
+ b.className="chip";
+ b.type="button";
+ b.textContent=label;
+ b.title=order;
+ b.addEventListener("click",()=>{
+  $("order").value=order;
+  if(question)$("question").value=question;
+  $("error").hidden=true;
+  ($("question").value?$("analyze"):$("question")).focus();
+ });
+ $("chips").append(b);
+}
+
+async function loadConfig(){
+ try{
+  const res=await fetch("/api/config",{headers:{Accept:"application/json"}});
+  if(!res.ok)throw Error();
+  const data=await res.json();
+  write("store",data.store_name||"Служба поддержки");
+  const demo=isDemo(data.mode);
+  const modePill=$("mode-pill");
+  modePill.className="pill pill-caps num "+(demo?"":"ok");
+  write("mode",demo?"Демо-стенд":"MCP · Sandbox");
+  write("model",data.model?String(data.model).slice(0,48):"Демо-правила");
+  const count=Number.isSafeInteger(data.order_count)&&data.order_count>=0?data.order_count:null;
+  write("order-count-badge",count===null?"—":String(count));
+  write("import-rule",data.public_demo
+   ?"Публичный демо-стенд: доступна предпроверка любого CSV до 256 КиБ без перезаписи общей таблицы."
+   :demo
+    ?"UTF-8 до 256 КиБ (активно заказов: "+(count??0)+"). В демо-режиме замена действует до перезапуска."
+    :"UTF-8 до 256 КиБ (активно заказов: "+(count??0)+"). В режиме sandbox таблица атомарно сохраняется на диск.");
+
+  $("chips").replaceChildren();
+  $("samples").hidden=true;
+  if(demo){
+   const orders=Array.isArray(data.orders)?data.orders.filter(x=>typeof x==="string"):[];
+   for(const e of examples){
+    if(e[0]==="DEMO-999"?!orders.includes(e[0]):orders.includes(e[0]))sampleChip(...e);
+   }
+   for(const order of orders.filter(x=>x==="DEMO-999"||!examples.some(e=>e[0]===x)).slice(0,3)){
+    sampleChip(order,order,"");
+   }
+   $("samples").hidden=!$("chips").childElementCount;
+  }else{
+   $("order").placeholder="TEST-1001";
+   if(count===0){
+    $("csv-drawer").hidden=false;
+    $("csv-toggle").setAttribute("aria-expanded","true");
+    write("csv-sign","−");
+   }
+  }
+ }catch{
+  write("store","Служба поддержки");
+  write("mode","Нет связи");
+  write("model","—");
+ }
+}
+
+function renderResult(data){
+ const payment=data.payment&&typeof data.payment==="object"?data.payment:null;
+ const invoice=data.invoice&&typeof data.invoice==="object"?data.invoice:null;
+ const orderCtx=data.order_context&&typeof data.order_context==="object"?data.order_context:null;
+ const refunds=Array.isArray(data.refunds)?data.refunds.filter(e=>e&&typeof e==="object"):[];
+ const receipts=Array.isArray(data.receipts)?data.receipts.filter(e=>e&&typeof e==="object"):[];
+ const srcList=Array.isArray(data.sources)?data.sources.filter(s=>typeof s==="string"&&s.trim()):[];
+ const refundsChecked=srcList.some(s=>s.endsWith(": список возвратов"));
+ const receiptsChecked=srcList.some(s=>s.endsWith(": get_receipts"));
+ const currency=(payment&&payment.currency)||(invoice&&invoice.currency)||"RUB";
+
+ write("res-order",data.order_id||"—");
+ write("res-intent",intents[data.intent]||"Доказательная база (CRM ↔ ЮKassa)");
+ write("conclusion",humanizeAmounts(data.conclusion)||"Сводка не получена.");
+
+ const vInfo=verdicts[data.verdict]||verdicts.confirmed;
+ const vPill=$("verdict-pill");
+ vPill.className="pill pill-caps num "+(vInfo[1]!=="neutral"?vInfo[1]:"");
+ vPill.textContent=vInfo[0];
+
+ const rows=$("ledger-rows");
+ rows.replaceChildren();
+
+ /* Row 1: Store CRM mapping */
+ if(data.verdict==="missing_order"){
+  addLedgerRow(rows,"Учёт магазина (CSV)","Не найден","err","Связка отсутствует","sub");
+ }else if(orderCtx&&(orderCtx.status||orderCtx.amount)){
+  const st=states[orderCtx.status]||[orderCtx.status_label||"Связка найдена","neutral"];
+  const crmAmt=orderCtx.amount?formatMoney(orderCtx.amount,currency):"Сумма не указана в CSV";
+  addLedgerRow(rows,"Учёт магазина (CSV)",st[0],st[1],crmAmt,orderCtx.amount?"":"sub");
+ }else{
+  addLedgerRow(rows,"Учёт магазина (CSV)","Связка найдена","neutral","Только ID операции","sub");
+ }
+
+ /* Row 2: Payment or Invoice in YooKassa */
+ if(payment){
+  const pSt=states[payment.status]||[String(payment.status),"neutral"];
+  addLedgerRow(rows,"Платёж в ЮKassa",pSt[0],pSt[1],formatMoney(payment.amount,payment.currency),"strong");
+ }else if(invoice){
+  const iSt=states[invoice.status]||[String(invoice.status),"neutral"];
+  addLedgerRow(rows,"Счёт в ЮKassa",iSt[0],iSt[1],invoice.amount?formatMoney(invoice.amount,invoice.currency):"Платёж не создан","strong");
+ }else if(data.verdict!=="missing_order"){
+  addLedgerRow(rows,"Платёж в ЮKassa","Не подтверждён","err","Нет данных от шлюза","sub");
+ }
+
+ /* Row 3: Refunds */
+ if(refunds.length||refundsChecked||data.intent==="refund"){
+  if(refunds.length){
+   const paidTotal=payment?Number(payment.amount):NaN;
+   const refundedSum=refunds.filter(r=>r.status==="succeeded").reduce((acc,r)=>acc+Number(r.amount||0),0);
+   const hasPending=refunds.some(r=>r.status==="pending");
+   if(refundedSum>0&&Number.isFinite(paidTotal)){
+    const rem=Math.max(0,paidTotal-refundedSum);
+    const badge=rem>0.004?"Частичный · "+formatMoney(refundedSum,currency):"Полный · "+formatMoney(refundedSum,currency);
+    const right=rem>0.004?"Остаток: "+formatMoney(rem,currency):"Возвращён полностью";
+    addLedgerRow(rows,"Возвраты по платежу",badge,rem>0.004?"info":"ok",right,"sub");
+   }else if(hasPending){
+    const pendSum=refunds.filter(r=>r.status==="pending").reduce((acc,r)=>acc+Number(r.amount||0),0);
+    addLedgerRow(rows,"Возвраты по платежу","В обработке","warn",formatMoney(pendSum,currency),"sub");
+   }else{
+    addLedgerRow(rows,"Возвраты по платежу","Отменены","err",String(refunds.length)+" зап.","sub");
+   }
+  }else if(refundsChecked){
+   addLedgerRow(rows,"Возвраты по платежу","Не найдены","neutral","0,00 ₽","sub");
+  }else{
+   addLedgerRow(rows,"Возвраты по платежу","Не подтверждены","warn","Ручная проверка","sub");
+  }
+ }
+
+ /* Row 4: 54-FZ Receipts (rendered only when relevant) */
+ const qNote=$("quiet-note");
+ if(receipts.length||receiptsChecked||data.intent==="receipt"){
+  qNote.hidden=true;
+  if(receipts.length){
+   const last=receipts[receipts.length-1];
+   const rSt=receiptStates[last.status]||[String(last.status),"neutral"];
+   const details=receipts.map(r=>(r.type==="refund"?"Возврат":"Приход")+(r.fiscal_document_number?" · ФД №"+r.fiscal_document_number:"")).join("; ");
+   addLedgerRow(rows,"Фискальный чек 54-ФЗ",rSt[0],rSt[1],details,"strong");
+  }else if(receiptsChecked){
+   addLedgerRow(rows,"Фискальный чек 54-ФЗ","Не найден в ЮKassa","neutral","Проверьте онлайн-кассу","sub");
+  }else{
+   addLedgerRow(rows,"Фискальный чек 54-ФЗ","Не подтверждён","warn","Источник недоступен","sub");
+  }
+ }else if(payment){
+  qNote.textContent="Фискальный чек 54-ФЗ не запрашивался по смыслу обращения (упомяните «чек» в вопросе при необходимости).";
+  qNote.hidden=false;
+ }else{
+  qNote.hidden=true;
+ }
+
+ /* Next Steps */
+ const stepsList=$("steps-list");
+ stepsList.replaceChildren();
+ for(const item of splitSteps(data.next_step)){
+  const li=document.createElement("li");
+  const arr=document.createElement("span");
+  arr.className="steps-arrow";
+  arr.textContent="→";
+  const body=document.createElement("span");
+  body.textContent=item;
+  li.append(arr,body);
+  stepsList.append(li);
+ }
+
+ /* Right Sheet Integrity Note */
+ write("integrity-note",payment||invoice
+  ?"Все суммы в ответе слева сверены с полученными фактами"
+  :"Внешние суммы не использовались — черновик нейтрален");
+
+ /* Left Column Outgoing Reply */
+ originalDraft=humanizeAmounts(data.draft||"");
+ $("draft").value=originalDraft;
+ $("reset-draft").hidden=true;
+ $("copy").disabled=!originalDraft;
+ $("draft-actions").hidden=false;
+ $("draft-skeleton").hidden=true;
+ $("draft-empty").hidden=true;
+ $("draft-wrap").hidden=false;
+ write("copy-msg","");
+
+ /* Footer Sources */
+ write("sources-line",srcList.length?srcList.join(" · "):"внешние источники не вызывались");
+
+ $("skeleton").hidden=true;
+ $("empty").hidden=true;
+ $("result").hidden=false;
+}
+
+/* CSV Drawer Toggle */
+$("csv-toggle").addEventListener("click",()=>{
+ const drawer=$("csv-drawer");
+ const nextHidden=!drawer.hidden;
+ drawer.hidden=nextHidden;
+ $("csv-toggle").setAttribute("aria-expanded",String(!nextHidden));
+ write("csv-sign",nextHidden?"+":"−");
+});
+
+/* Keyboard Shortcuts */
+function submitShortcut(e){
+ if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){
+  e.preventDefault();
+  $("case-form").requestSubmit();
+ }
+}
+$("question").addEventListener("keydown",submitShortcut);
+$("order").addEventListener("keydown",submitShortcut);
+
+$("reset-form").addEventListener("click",()=>{
+ $("case-form").reset();
+ $("error").hidden=true;
+ $("result").hidden=true;
+ $("skeleton").hidden=true;
+ $("empty").hidden=false;
+ $("draft-wrap").hidden=true;
+ $("draft-skeleton").hidden=true;
+ $("draft-actions").hidden=true;
+ $("draft-empty").hidden=false;
+ write("empty-title","Акт сверки систем и регламент");
+ write("empty-note","Введите заказ и входящий вопрос слева — здесь отобразится сопоставление CRM магазина с данными MCP ЮKassa и инструкция сотруднику.");
+ write("sources-line","ожидание запроса");
+ write("copy-msg","");
+ $("order").focus();
+});
+
+$("draft").addEventListener("input",()=>{
+ $("reset-draft").hidden=($("draft").value===originalDraft);
+ write("copy-msg","");
+});
+
+$("reset-draft").addEventListener("click",()=>{
+ $("draft").value=originalDraft;
+ $("reset-draft").hidden=true;
+ write("copy-msg","Исходный текст черновика восстановлен.");
+});
+
+$("case-form").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const order_id=$("order").value.trim();
+ const question=$("question").value.trim();
+ const btn=$("analyze"),err=$("error");
+ err.hidden=true;
+ if(!order_id||question.length<3){
+  write("error","Укажите номер заказа и опишите вопрос покупателя (минимум 3 символа).");
+  err.hidden=false;
+  return;
+ }
+ btn.disabled=true;
+ btn.textContent="Сверяем…";
+ $("results").setAttribute("aria-busy","true");
+ $("empty").hidden=true;
+ $("result").hidden=true;
+ $("skeleton").hidden=false;
+ $("draft-empty").hidden=true;
+ $("draft-wrap").hidden=true;
+ $("draft-actions").hidden=true;
+ $("draft-skeleton").hidden=false;
+ write("announce","Выполняется сверка по заказу.");
+ try{
+  const response=await fetch("/api/analyze",{
+   method:"POST",
+   headers:{"Content-Type":"application/json",Accept:"application/json"},
+   body:JSON.stringify({order_id,question})
+  });
+  let data;
+  try{data=await response.json();}catch{throw Error("Сервер не вернул корректный JSON-ответ.");}
+  if(!response.ok||!data||data.error){
+   throw Error(typeof data?.error==="string"?data.error:"Не удалось выполнить сверку обращения.");
+  }
+  renderResult(data);
+  write("announce","Результат сверки и черновик ответа готовы.");
+ }catch(ex){
+  $("skeleton").hidden=true;
+  $("draft-skeleton").hidden=true;
+  $("draft-empty").hidden=false;
+  $("empty").hidden=false;
+  write("empty-title","Проверка не завершена");
+  write("empty-note","Исправьте данные запроса или повторите попытку.");
+  write("error",ex.message||"Не удалось связаться с сервером.");
+  err.hidden=false;
+ }finally{
+  btn.disabled=false;
+  btn.textContent="Выполнить сверку";
+  $("results").removeAttribute("aria-busy");
+ }
+});
+
+$("copy").addEventListener("click",async()=>{
+ const text=$("draft").value;
+ if(!text)return;
+ try{
+  await navigator.clipboard.writeText(text);
+  write("copy-msg","Ответ скопирован в буфер обмена.");
+ }catch{
+  $("draft").select();
+  write("copy-msg","Текст выделен — нажмите Ctrl+C для копирования.");
+ }
+});
+
+/* CSV Two-Step Import */
+function setImportFeedback(msg,isErr=false){
+ const el=$("import-feedback");
+ el.classList.toggle("is-error",isErr);
+ write("import-feedback",msg);
+}
+function syncImportButtons(){
+ const f=$("import-file").files?.[0];
+ $("import-file").disabled=importBusy;
+ $("import-preview").disabled=importBusy||!f;
+ $("import-apply").disabled=importBusy;
+ $("import-apply").hidden=pendingCSV===null;
+}
+$("import-file").addEventListener("change",()=>{
+ pendingCSV=null;
+ const f=$("import-file").files?.[0];
+ write("file-chosen",f?f.name.slice(0,28):"Выбрать CSV…");
+ setImportFeedback("");
+ syncImportButtons();
+});
+
+async function sendMapping(csv_text,apply){
+ const response=await fetch("/api/orders/import",{
+  method:"POST",
+  headers:{"Content-Type":"application/json",Accept:"application/json"},
+  body:JSON.stringify({csv_text,apply})
+ });
+ let data;
+ try{data=await response.json();}catch{throw Error("Сервер не вернул результат проверки CSV.");}
+ if(!response.ok||!data||data.error)throw Error(typeof data?.error==="string"?data.error:"Не удалось обработать CSV.");
+ if(data.applied!==apply||!Number.isSafeInteger(data.order_count)||data.order_count<0){
+  throw Error("Сервер не подтвердил результат операции.");
+ }
+ return data;
+}
+
+$("import-preview").addEventListener("click",async()=>{
+ const file=$("import-file").files?.[0];
+ if(!file||importBusy)return;
+ pendingCSV=null;
+ importBusy=true;
+ syncImportButtons();
+ setImportFeedback("Проверяем формат и связки CSV без перезаписи текущей таблицы…");
+ try{
+  if(file.size>maxCSVBytes)throw Error("Файл больше 256 КиБ. Уменьшите выгрузку и выберите файл повторно.");
+  let csv;
+  try{csv=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());}
+  catch{throw Error("Кодировка файла не UTF-8. Сохраните CSV в UTF-8.");}
+  const data=await sendMapping(csv,false);
+  pendingCSV=csv;
+  setImportFeedback("Проверка пройдена: заказов в файле — "+data.order_count+". Нажмите «Заменить таблицу» для применения.");
+ }catch(ex){
+  setImportFeedback(ex.message||"Ошибка проверки CSV.",true);
+ }finally{
+  importBusy=false;
+  syncImportButtons();
+ }
+});
+
+$("import-apply").addEventListener("click",async()=>{
+ if(pendingCSV===null||importBusy)return;
+ const csv=pendingCSV;
+ importBusy=true;
+ syncImportButtons();
+ setImportFeedback("Применяем новую таблицу заказов…");
+ try{
+  const data=await sendMapping(csv,true);
+  pendingCSV=null;
+  $("import-file").value="";
+  write("file-chosen","Выбрать CSV…");
+  $("result").hidden=true;
+  $("draft-wrap").hidden=true;
+  $("draft-actions").hidden=true;
+  $("draft-empty").hidden=false;
+  $("empty").hidden=false;
+  write("empty-title","Таблица заказов обновлена");
+  write("empty-note","Загружено заказов: "+data.order_count+". Введите номер заказа для новой проверки.");
+  setImportFeedback("Таблица успешно заменена (заказов: "+data.order_count+").");
+  await loadConfig();
+ }catch(ex){
+  setImportFeedback(ex.message||"Не удалось применить таблицу.",true);
+ }finally{
+  importBusy=false;
+  syncImportButtons();
+ }
+});
+
+loadConfig();
+</script>
+</body>
+</html>

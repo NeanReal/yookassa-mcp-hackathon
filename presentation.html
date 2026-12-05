@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Платёжный разбор (PayDesk) — Презентация проекта</title>
+<style>
+:root{--bg:#102d27;--card:#193b32;--light:#f4f8f5;--white:#fff;--mint:#a6eac5;--green:#126b4f;--text:#172c29;--muted:#4e625d;--line:#d5e4dc}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:18px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:#0c221d;color:var(--text)}
+.deck{display:grid;gap:28px;padding:28px;max-width:1280px;margin:auto}
+.slide{background:var(--light);border-radius:24px;min-height:680px;padding:54px 62px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.28)}
+.slide.dark{background:var(--bg);color:var(--white)}
+.kicker{text-transform:uppercase;letter-spacing:.14em;font-size:13px;font-weight:800;color:var(--green)}
+.slide.dark .kicker{color:var(--mint)}
+h1{font-size:clamp(38px,4.6vw,60px);line-height:1.06;letter-spacing:-.04em;margin:14px 0 20px}
+h2{font-size:clamp(30px,3.4vw,44px);line-height:1.12;letter-spacing:-.035em;margin:10px 0 22px}
+.lead{font-size:22px;max-width:860px;color:#d6ebe0}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:10px}
+.cols-3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:10px}
+.box{background:var(--white);border:1px solid var(--line);border-radius:18px;padding:24px}
+.slide.dark .box{background:var(--card);border-color:#355c50;color:#eaf7f0}
+.box h3{font-size:20px;margin-bottom:8px;letter-spacing:-.02em}
+.box p,.box li{font-size:16px;color:var(--muted);line-height:1.48}
+.slide.dark .box p,.slide.dark .box li{color:#cfe6dc}
+.box ul{padding-left:18px;display:grid;gap:6px}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:14px}
+.step{background:var(--white);border:1px solid var(--line);border-radius:16px;padding:20px;position:relative}
+.step-num{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#dff4e7;color:#115c44;font-weight:800;font-size:14px;margin-bottom:10px}
+.step h3{font-size:18px;margin-bottom:6px}
+.step p{font-size:14.5px;color:var(--muted)}
+.badges{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}
+.badge{padding:7px 14px;border-radius:999px;font-size:14px;font-weight:750;background:#244b40;border:1px solid #487366;color:#edfff5}
+.foot{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);padding-top:20px;border-top:1px solid var(--line)}
+.slide.dark .foot{border-color:#274c41;color:#9ec4b5}
+table{width:100%;border-collapse:collapse;background:var(--white);border-radius:16px;overflow:hidden;border:1px solid var(--line);margin-top:8px}
+th,td{text-align:left;padding:13px 16px;border-bottom:1px solid var(--line);font-size:15px}
+th{background:#e7f3ec;color:#144d3a;font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.06em}
+tr:last-child td{border-bottom:none}
+code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:#e8f2ec;padding:2px 6px;border-radius:5px;font-size:.92em;color:#104634}
+@media print{
+ @page{size:1280px 720px;margin:0}
+ body{background:#fff}
+ .deck{padding:0;gap:0;max-width:none}
+ .slide{border-radius:0;width:1280px;height:720px;min-height:720px;box-shadow:none;page-break-after:always;break-after:page}
+}
+@media(max-width:900px){.cols,.cols-3,.flow{grid-template-columns:1fr}.slide{padding:30px;min-height:auto}}
+</style>
+</head>
+<body>
+<div class="deck">
+
+<section class="slide dark">
+ <div>
+  <p class="kicker">Хакатон «Агентизация платежей с MCP ЮKassa» · Трек 2 «Интегратор»</p>
+  <h1>Платёжный разбор<br>(PayDesk)</h1>
+  <p class="lead">Коробочный AI-копайлот для службы поддержки интернет-магазинов: мгновенная сверка заказа, платежа, счёта, возврата и чека 54-ФЗ через MCP ЮKassa без риска ошибочных обещаний и финансовых списаний.</p>
+  <div class="badges">
+   <span class="badge">Read-Only MCP ЮKassa</span>
+   <span class="badge">Двухфазная LLM + Fact-Check Guardrail</span>
+   <span class="badge">Подключение магазина без кода (CSV + .env)</span>
+  </div>
+ </div>
+ <div class="foot"><span>Проект «Платёжный разбор»</span><span>Слайд 1 / 7</span></div>
+</section>
+
+<section class="slide">
+ <div>
+  <p class="kicker">Проблема и целевая аудитория</p>
+  <h2>Почему поддержка теряет время и ошибается на платёжных обращениях</h2>
+  <div class="cols">
+   <div class="box">
+    <h3>Разрозненные системы</h3>
+    <ul>
+     <li>Обращения: «деньги списались, а заказ не оплачен», «где мой возврат?», «почему вернулась только часть?», «где фискальный чек?».</li>
+     <li>Заказ находится в CRM/CMS магазина, а реальный статус оплаты, возврата и чека — в ЮKassa.</li>
+     <li>Сотрудник первой линии тратит 5–10 минут на ручной поиск и сопоставление сумм по одному тикету.</li>
+    </ul>
+   </div>
+   <div class="box">
+    <h3>Цена ошибки оператора</h3>
+    <ul>
+     <li>Принять холд <code>waiting_for_capture</code> или <code>pending</code> за отказ → предложить повторную оплату → двойное списание и негатив.</li>
+     <li>Пообещать возврат или точную дату зачисления без проверки фактического статуса в шлюзе → жалобы и эскалации.</li>
+     <li>Пропустить потерянный webhook при успешном платеже → отмена уже оплаченного заказа.</li>
+    </ul>
+   </div>
+  </div>
+ </div>
+ <div class="foot"><span>Аудитория: интернет-магазины на ЮKassa и команды клиентской поддержки</span><span>Слайд 2 / 7</span></div>
+</section>
+
+<section class="slide">
+ <div>
+  <p class="kicker">Как работает решение</p>
+  <h2>От вопроса покупателя до проверенного ответа за секунды</h2>
+  <div class="flow">
+   <div class="step">
+    <span class="step-num">1</span>
+    <h3>План проверки (LLM)</h3>
+    <p>Оператор вводит номер заказа и текст обращения. Контакты и номера карт маскируются. Модель определяет смысл и нужные проверки.</p>
+   </div>
+   <div class="step">
+    <span class="step-num">2</span>
+    <h3>Чтение MCP ЮKassa</h3>
+    <p>В одной сессии адаптер вызывает нужные read-only инструменты: <code>get_invoice</code>, <code>get_payment</code>, <code>get_payments</code>, <code>get_refunds</code>, <code>get_receipts</code>.</p>
+   </div>
+   <div class="step">
+    <span class="step-num">3</span>
+    <h3>Движок сверки</h3>
+    <p>Математически сверяет статус и сумму заказа в CRM со статусом платежа, считает частичные возвраты и остаток, фиксирует расхождения.</p>
+   </div>
+   <div class="step">
+    <span class="step-num">4</span>
+    <h3>Черновик + Guardrail</h3>
+    <p>LLM пишет ответ покупателю строго по фактам, а фильтр проверяет каждое число и блокирует выдуманные суммы или обещания сроков.</p>
+   </div>
+  </div>
+  <div class="cols" style="margin-top:20px">
+   <div class="box">
+    <h3>Честность при нехватке данных</h3>
+    <p>Если заказа нет в CSV, недоступен внешний источник или покупатель пишет о двойном списании при одном известном платеже — агент не галлюцинирует, а объясняет сотруднику, что именно проверить.</p>
+   </div>
+   <div class="box">
+    <h3>Строгий Read-Only контур</h3>
+    <p>Инструменты <code>create_payment</code>, <code>create_invoice</code> и <code>create_refund</code> архитектурно исключены из белого списка клиента. Списать деньги или создать возврат невозможно.</p>
+   </div>
+  </div>
+ </div>
+ <div class="foot"><span>Платёжный разбор · Архитектура агента</span><span>Слайд 3 / 7</span></div>
+</section>
+
+<section class="slide">
+ <div>
+  <p class="kicker">Роль MCP ЮKassa и языковой модели</p>
+  <h2>Органичное разделение ответственности ИИ, MCP и правил сверки</h2>
+  <table>
+   <thead>
+    <tr><th>Компонент</th><th>Используемые возможности</th><th>Зачем это нужно в кейсе</th></tr>
+   </thead>
+   <tbody>
+    <tr><td><strong>MCP: <code>get_payment</code> / <code>get_payments</code></strong></td><td>Статус платежа, причина отмены + поиск соседних операций по времени и сумме</td><td>Диагностика списаний, холдов, дублей и успешных повторных оплат после отмены</td></tr>
+    <tr><td><strong>MCP: <code>get_refunds</code></strong></td><td>Список возвратов с пагинацией <code>cursor</code>, расчёт возвращённой суммы и остатка</td><td>Разбор обращений «где мой возврат?» и «почему вернулась только часть суммы?»</td></tr>
+    <tr><td><strong>MCP: <code>get_receipts</code></strong></td><td>Статус фискализации чеков прихода и возврата (54-ФЗ), номер ФД</td><td>Ответы на запросы фискального чека и выявление ошибок регистрации на онлайн-кассе</td></tr>
+    <tr><td><strong>MCP: <code>get_invoice</code></strong></td><td>Статус выставленного счёта, сумма корзины и связанный <code>payment_id</code></td><td>Проверка заказов, оформленных через выставление счёта до создания платежа</td></tr>
+    <tr><td><strong>Языковая модель (LLM)</strong></td><td>Классификация свободного текста + генерация вежливого черновика по фактам</td><td>Понимает живую речь клиента и готовит человечный ответ без доступа к токенам и ПДн</td></tr>
+   </tbody>
+  </table>
+ </div>
+ <div class="foot"><span>Сервер хакатона: https://mcp.yookassa.ru/hackathon</span><span>Слайд 4 / 7</span></div>
+</section>
+
+<section class="slide">
+ <div>
+  <p class="kicker">Трек 2 «Интегратор» · Тиражируемость</p>
+  <h2>Подключение к любому магазину ЮKassa за 5 минут без правок кода</h2>
+  <div class="cols-3">
+   <div class="box">
+    <h3>1. Настройка окружения</h3>
+    <p>Один экземпляр на магазин: достаточно задать в <code>.env</code> токен MCP ЮKassa и выбрать модель — нативный Sber GigaChat (<code>GigaChat-3-Ultra</code>) либо любой OpenAI-совместимый API (локальный Ollama в закрытом контуре или облако).</p>
+   </div>
+   <div class="box">
+    <h3>2. Загрузка CSV из любой CRM</h3>
+    <p>Поддерживается минимальный формат <code>order_id,payment_id</code> и расширенный (со статусом/суммой заказа в CRM и <code>invoice_id</code>). Двухшаговый импорт: предпроверка без риска затереть рабочую таблицу.</p>
+   </div>
+   <div class="box">
+    <h3>3. Защита от утечек ПДн</h3>
+    <p>Валидатор CSV отклоняет файлы с колонками карт или контактов. Контакты и номера карт в тексте обращения автоматически маскируются перед отправкой в LLM.</p>
+   </div>
+  </div>
+ </div>
+ <div class="foot"><span>Готовность к тиражированию: Docker-образ, Windows/Linux запуск, REST API</span><span>Слайд 5 / 7</span></div>
+</section>
+
+<section class="slide">
+ <div>
+  <p class="kicker">Верификация и демонстрация</p>
+  <h2>Проверено вживую на тестовом магазине ЮKassa и в 63 автотестах</h2>
+  <div class="cols">
+   <div class="box">
+    <h3>Живой стенд (Sandbox · GigaChat-3-Ultra &amp; Qwen2.5-3B)</h3>
+    <ul>
+     <li>Подключён тестовый магазин ЮKassa к <code>https://mcp.yookassa.ru/hackathon</code> с облачной моделью <code>GigaChat-3-Ultra</code> и локальной <code>Qwen2.5-3B</code>.</li>
+     <li><strong>Оплата + рассинхрон CRM:</strong> платёж <code>10.00 RUB</code> (<code>succeeded</code>) при <code>unpaid</code> в таблице → выявлено расхождение систем и скрытый возврат.</li>
+     <li><strong>Частичный и отклонённый возврат:</strong> реальный возврат <code>3.00 RUB</code> из <code>10.00 RUB</code> → точный расчёт остатка <code>7.00 RUB</code>.</li>
+     <li><strong>Счёт, дубли и чеки 54-ФЗ:</strong> проверены <code>get_invoice</code> (<code>1500.00 RUB</code>), <code>get_payments</code> и <code>get_receipts</code>.</li>
+    </ul>
+   </div>
+   <div class="box">
+    <h3>Автономный демо-стенд и CI</h3>
+    <ul>
+     <li><code>python -m paydesk.smoke demo</code> — мгновенная проверка 6 показательных сценариев без внешних ключей.</li>
+     <li><code>63 unit и contract теста</code> — покрытие пакетной сессии MCP, пагинации, скрытых и отклонённых возвратов, чеков по <code>refund_id</code>, guardrail-фильтра и защиты потокового чтения HTTP.</li>
+     <li>Готовый операторский веб-интерфейс с единым блоком диалога слева и актом сверки справа.</li>
+    </ul>
+   </div>
+  </div>
+ </div>
+ <div class="foot"><span>Честная верификация: все сценарии воспроизводимы одной командой</span><span>Слайд 6 / 7</span></div>
+</section>
+
+<section class="slide dark">
+ <div>
+  <p class="kicker">Бизнес-эффект и преимущество над штатным интерфейсом</p>
+  <h2>Путь до оплаты, отличие от ЛК ЮKassa и метрики</h2>
+  <div class="cols-3">
+   <div class="box">
+    <h3>Короче путь до оплаты</h3>
+    <p>При отказе 3-D Secure, холде <code>waiting_for_capture</code>, неоплаченном счёте или повторном платеже первая линия за <strong>2–3 сек</strong> видит причину и помогает завершить покупку без ожидания 2-й линии.</p>
+   </div>
+   <div class="box">
+    <h3>Лучше ЛК для 1-й линии</h3>
+    <p><strong>1 окно вместо 4–5 вкладок</strong> (CRM + разделы ЮKassa) и <strong>2–3 сек вместо 5–10 мин</strong> сверки — без выдачи линейным операторам прав на возвраты и доступа к ПДн всех клиентов.</p>
+   </div>
+   <div class="box">
+    <h3>Human-in-the-Loop · Пилот 5 мин</h3>
+    <p>Строгий Read-Only и числовой guardrail дают <strong>0 финансовых рисков</strong> (решения подтверждает человек). Развёртывание у нового клиента ЮKassa занимает <strong>до 5 минут без кода</strong>.</p>
+   </div>
+  </div>
+ </div>
+ <div class="foot"><span>Платёжный разбор (PayDesk) · Трек 2 «Интегратор»</span><span>Слайд 7 / 7</span></div>
+</section>
+
+</div>
+</body>
+</html>
