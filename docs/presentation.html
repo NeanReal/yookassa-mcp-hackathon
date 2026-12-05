@@ -103,7 +103,7 @@ code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:#e8f2
    <div class="step">
     <span class="step-num">2</span>
     <h3>Чтение MCP ЮKassa</h3>
-    <p>По связке из таблицы магазина адаптер вызывает только нужные read-only инструменты: <code>get_invoice</code>, <code>get_payment</code>, <code>get_refunds</code>, <code>get_receipts</code>.</p>
+    <p>В одной сессии адаптер вызывает нужные read-only инструменты: <code>get_invoice</code>, <code>get_payment</code>, <code>get_payments</code>, <code>get_refunds</code>, <code>get_receipts</code>.</p>
    </div>
    <div class="step">
     <span class="step-num">3</span>
@@ -139,7 +139,7 @@ code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:#e8f2
     <tr><th>Компонент</th><th>Используемые возможности</th><th>Зачем это нужно в кейсе</th></tr>
    </thead>
    <tbody>
-    <tr><td><strong>MCP: <code>get_payment</code></strong></td><td>Статус (<code>succeeded</code>, <code>waiting_for_capture</code>, <code>pending</code>, <code>canceled</code>), сумма, причина отмены</td><td>Точная диагностика жалоб «деньги списались, а заказ не оплачен» и удержаний (холдов)</td></tr>
+    <tr><td><strong>MCP: <code>get_payment</code> / <code>get_payments</code></strong></td><td>Статус платежа, причина отмены + поиск соседних операций по времени и сумме</td><td>Диагностика списаний, холдов, дублей и успешных повторных оплат после отмены</td></tr>
     <tr><td><strong>MCP: <code>get_refunds</code></strong></td><td>Список возвратов с пагинацией <code>cursor</code>, расчёт возвращённой суммы и остатка</td><td>Разбор обращений «где мой возврат?» и «почему вернулась только часть суммы?»</td></tr>
     <tr><td><strong>MCP: <code>get_receipts</code></strong></td><td>Статус фискализации чеков прихода и возврата (54-ФЗ), номер ФД</td><td>Ответы на запросы фискального чека и выявление ошибок регистрации на онлайн-кассе</td></tr>
     <tr><td><strong>MCP: <code>get_invoice</code></strong></td><td>Статус выставленного счёта, сумма корзины и связанный <code>payment_id</code></td><td>Проверка заказов, оформленных через выставление счёта до создания платежа</td></tr>
@@ -175,22 +175,22 @@ code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:#e8f2
 <section class="slide">
  <div>
   <p class="kicker">Верификация и демонстрация</p>
-  <h2>Проверено вживую на тестовом магазине ЮKassa и в 47 автотестах</h2>
+  <h2>Проверено вживую на тестовом магазине ЮKassa и в 52 автотестах</h2>
   <div class="cols">
    <div class="box">
-    <h3>Живой стенд (Sandbox + локальная LLM)</h3>
+    <h3>Живой стенд (Sandbox + Qwen2.5-3B)</h3>
     <ul>
-     <li>Подключён тестовый магазин ЮKassa к <code>https://mcp.yookassa.ru/hackathon</code> и локальная модель через OpenAI API.</li>
+     <li>Подключён тестовый магазин ЮKassa к <code>https://mcp.yookassa.ru/hackathon</code> и локальная модель Qwen2.5-3B (отклик 1.4–2.4 с).</li>
      <li><strong>Оплата + рассинхрон CRM:</strong> платёж <code>10.00 RUB</code> (<code>succeeded</code>) при <code>unpaid</code> в таблице → выявлено расхождение систем.</li>
      <li><strong>Частичный возврат:</strong> реальный возврат <code>3.00 RUB</code> из <code>10.00 RUB</code> → точный расчёт остатка <code>7.00 RUB</code>.</li>
-     <li><strong>Счёт и чеки 54-ФЗ:</strong> проверены <code>get_invoice</code> (<code>1500.00 RUB</code>, <code>pending</code>) и <code>get_receipts</code>.</li>
+     <li><strong>Счёт, дубли и чеки 54-ФЗ:</strong> проверены <code>get_invoice</code> (<code>1500.00 RUB</code>), <code>get_payments</code> и <code>get_receipts</code>.</li>
     </ul>
    </div>
    <div class="box">
     <h3>Автономный демо-стенд и CI</h3>
     <ul>
-     <li><code>python -m paydesk.smoke demo</code> — мгновенная проверка 5 показательных сценариев без внешних ключей.</li>
-     <li><code>47 unit и contract тестов</code> — покрытие пагинации MCP, отбраковки несвязанных возвратов, guardrail-фильтра чисел и отказоустойчивости при сбое LLM/MCP.</li>
+     <li><code>python -m paydesk.smoke demo</code> — мгновенная проверка 6 показательных сценариев без внешних ключей.</li>
+     <li><code>52 unit и contract теста</code> — покрытие пакетной сессии MCP, пагинации, чеков по <code>refund_id</code>, guardrail-фильтра чисел и режима публичного демо.</li>
      <li>Готовый операторский веб-интерфейс с индикацией источников данных и расхождений.</li>
     </ul>
    </div>
