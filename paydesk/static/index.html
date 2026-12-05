@@ -13,7 +13,7 @@
  --canvas:#F4F3EF;
  --sidebar:#F7F6F3;
  --surface:#FFFFFF;
- --subtle:#FBFBFA;
+ --subtle:#F9F9F8;
  --line:#EAEAEA;
  --line-warm:#E5E3DD;
  --text:#111111;
@@ -59,7 +59,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
 .num{font-family:var(--font-num);font-variant-numeric:tabular-nums}
 .editorial{font-family:var(--font-editorial);letter-spacing:-.025em}
 
-/* Header */
+/* Top Bar */
 .topbar{
  background:var(--surface);
  border-bottom:1px solid var(--line);
@@ -69,7 +69,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
 }
 .topbar-inner{
  width:100%;
- max-width:1280px;
+ max-width:1300px;
  margin:0 auto;
  padding:8px 24px;
  display:flex;
@@ -123,7 +123,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
  animation:fadeSlide .22s cubic-bezier(.16,1,.3,1) both;
 }
 .csv-drawer-inner{
- max-width:1280px;margin:0 auto;padding:14px 24px;
+ max-width:1300px;margin:0 auto;padding:14px 24px;
  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;
 }
 .csv-meta strong{display:block;font-size:13px;font-weight:600;color:var(--text)}
@@ -146,11 +146,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
 .csv-feedback.is-error{color:var(--err-fg)}
 .csv-feedback:empty{display:none}
 
-/* Main Ledger Shell */
+/* Main Workspace Split: Left Conversation (43%) / Right Pure Ledger (57%) */
 .workspace-wrap{
  flex:1;
  width:100%;
- max-width:1280px;
+ max-width:1300px;
  margin:0 auto;
  padding:18px 24px;
  display:flex;
@@ -163,10 +163,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
  border-radius:10px;
  overflow:hidden;
  display:grid;
- grid-template-columns:minmax(310px,380px) minmax(0,1fr);
+ grid-template-columns:minmax(360px,5fr) minmax(0,7fr);
 }
 
-/* Left Sidebar Pane */
+/* Left Column: Unified Customer Dialogue (Incoming Question + Outgoing Reply) */
 .pane-left{
  background:var(--sidebar);
  border-right:1px solid var(--line);
@@ -175,62 +175,67 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
  flex-direction:column;
  justify-content:space-between;
  gap:18px;
+ min-width:0;
 }
-.pane-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:16px}
-.pane-head h2{font-size:21px;font-weight:500;line-height:1.15;color:var(--text)}
-.pane-tag{font-size:11px;color:var(--muted)}
-
-.form-stack{display:grid;gap:14px}
-.field{display:grid;gap:5px}
-.field-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
-label{font-size:12px;font-weight:500;color:var(--body)}
+.pane-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:13px}
+.pane-head h2{font-size:20px;font-weight:500;line-height:1.15;color:var(--text)}
 .shortcut-hint{font-size:11px;color:var(--muted);display:inline-flex;align-items:center;gap:3px}
 kbd{
  font-family:var(--font-num);font-size:10.5px;line-height:1.3;
  padding:1px 5px;border-radius:4px;
  border:1px solid var(--line-warm);background:var(--surface);color:#55534E;
 }
+
+.form-stack{display:grid;gap:11px}
+.top-order-row{
+ display:grid;
+ grid-template-columns:minmax(130px,1fr) auto;
+ gap:8px;
+ align-items:end;
+}
+.field{display:grid;gap:4px;min-width:0}
+label{font-size:12px;font-weight:500;color:var(--body)}
 input[type="text"],input:not([type]),textarea{
  width:100%;min-width:0;
  background:var(--surface);
  border:1px solid var(--line-warm);
  border-radius:6px;
- padding:8px 11px;
- font-size:13.5px;line-height:1.5;color:var(--text);
+ padding:7px 11px;
+ font-size:13.5px;line-height:1.48;color:var(--text);
  transition:border-color .15s ease,background-color .15s ease;
 }
+input[type="text"],input:not([type]){height:38px}
 input::placeholder,textarea::placeholder{color:#9A9893}
 input:focus,textarea:focus{border-color:var(--text);outline:none}
-#question{resize:vertical;min-height:92px;max-height:220px}
+#question{resize:vertical;min-height:74px;max-height:180px}
 
-.btn-row{display:flex;gap:8px;padding-top:2px}
+.btn-group{display:flex;gap:6px}
 .btn{
  display:inline-flex;align-items:center;justify-content:center;gap:6px;
  height:38px;padding:0 14px;border-radius:6px;
- font-size:13px;font-weight:500;
+ font-size:12.8px;font-weight:500;white-space:nowrap;
  transition:background-color .16s ease,border-color .16s ease,color .16s ease,transform .16s cubic-bezier(.16,1,.3,1);
 }
 .btn:active:not(:disabled){transform:scale(.985)}
-.btn-primary{flex:1;background:var(--text);color:#fff}
+.btn-primary{background:var(--text);color:#fff}
 .btn-primary:hover:not(:disabled){background:#2B2B29}
 .btn-ghost{
  background:var(--surface);border:1px solid var(--line-warm);
- color:var(--muted);font-size:12.5px;padding:0 12px;
+ color:var(--muted);font-size:12.5px;padding:0 10px;
 }
 .btn-ghost:hover:not(:disabled){background:#EFECE6;color:var(--text)}
-.btn-sm{height:30px;padding:0 11px;font-size:12px}
+.btn-sm{height:30px;padding:0 12px;font-size:12px}
 .btn-link{font-size:11.5px;color:var(--muted);padding:3px 6px;border-radius:4px}
-.btn-link:hover{color:var(--text);background:var(--sidebar)}
+.btn-link:hover{color:var(--text);background:#EAE8E2}
 
 .inline-error{
- margin-top:2px;padding:8px 10px;border-radius:6px;
+ padding:8px 10px;border-radius:6px;
  background:var(--err-bg);border:1px solid var(--err-bd);color:var(--err-fg);
  font-size:12.5px;line-height:1.4;
 }
 
-.samples-block{margin-top:16px;padding-top:14px;border-top:1px solid var(--line-warm)}
-.samples-title{font-size:11px;color:var(--muted);margin-bottom:7px}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
+.samples-block{margin-top:11px}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
 .chip{
  font-size:11.5px;color:var(--body);
  padding:3px 8px;border-radius:5px;
@@ -239,69 +244,111 @@ input:focus,textarea:focus{border-color:var(--text);outline:none}
 }
 .chip:hover{background:#EFECE6;border-color:#D5D2CA}
 
-.privacy-foot{
- padding-top:12px;border-top:1px solid var(--line-warm);
- font-size:11.5px;line-height:1.45;color:var(--muted);
+/* Outgoing Reply Block Inside Left Dialogue Column */
+.reply-panel{
+ flex:1;
+ display:flex;
+ flex-direction:column;
+ padding-top:15px;
+ border-top:1px solid var(--line-warm);
+ min-height:165px;
 }
+.section-label{
+ font-size:11px;font-weight:600;text-transform:uppercase;
+ letter-spacing:.06em;color:var(--muted);
+}
+.reply-bar{
+ display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
+ gap:8px;margin-bottom:8px;
+}
+.reply-bar-left{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.reply-bar-right{display:flex;align-items:center;gap:6px}
 
-/* Right Ledger Sheet */
+.reply-placeholder{
+ flex:1;
+ border:1px dashed #D8D5CE;
+ border-radius:7px;
+ background:#FBFBFA;
+ display:grid;
+ place-items:center;
+ padding:18px 16px;
+ text-align:center;
+ font-size:12px;
+ line-height:1.48;
+ color:var(--muted);
+}
+.reply-editor-wrap{
+ flex:1;display:flex;flex-direction:column;
+ animation:fadeSlide .24s cubic-bezier(.16,1,.3,1) both;
+}
+.draft-editor{
+ width:100%;flex:1;min-height:108px;max-height:240px;resize:vertical;
+ background:var(--surface);border:1px solid var(--line-warm);border-radius:7px;
+ padding:11px 13px;font-size:13.5px;line-height:1.55;color:var(--text);
+}
+.draft-editor:focus{border-color:var(--text)}
+.copy-status{font-size:11.5px;color:var(--ok-fg);min-height:1.1em;margin-top:4px}
+.copy-status:empty{display:none}
+.privacy-foot{font-size:11px;color:var(--muted);margin-top:6px}
+
+/* Right Column: Pure Uncluttered Reconciliation Sheet & Operator Instructions */
 .pane-right{
  background:var(--surface);
- padding:22px 28px;
+ padding:24px 30px;
  display:flex;
  flex-direction:column;
  justify-content:space-between;
  min-width:0;
 }
 
-/* Empty & Skeleton States */
 .empty-state{
  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
- text-align:center;padding:44px 24px;color:var(--muted);
+ text-align:center;padding:48px 24px;color:var(--muted);
 }
 .empty-icon{width:28px;height:28px;stroke:var(--muted);margin-bottom:12px}
 .empty-state strong{font-size:14.5px;font-weight:500;color:var(--body)}
 .empty-state p{font-size:12.5px;max-width:360px;margin-top:5px;line-height:1.5}
 
-.skeleton-wrap{padding:4px 0;display:grid;gap:18px}
+.skeleton-wrap{padding:6px 0;display:grid;gap:18px}
 .skel-line{
  height:14px;border-radius:4px;
  background:linear-gradient(90deg,#F3F2EE 25%,#EAE8E2 50%,#F3F2EE 75%);
  background-size:200% 100%;
  animation:shimmer 1.3s infinite linear;
 }
-.skel-title{height:22px;width:68%}
-.skel-row{height:38px;border-radius:6px}
-.skel-box{height:84px;border-radius:6px}
+.skel-title{height:24px;width:72%}
+.skel-row{height:40px;border-radius:6px}
+.skel-box{height:92px;border-radius:7px}
+.skel-draft{flex:1;min-height:108px;border-radius:7px}
 @keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
 @keyframes fadeSlide{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 
 .result-view{
- flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:18px;
+ flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:20px;
  animation:fadeSlide .26s cubic-bezier(.16,1,.3,1) both;
 }
 
 /* Verdict Header */
 .verdict-head{
  display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px;
- padding-bottom:15px;border-bottom:1px solid var(--line);
+ padding-bottom:16px;border-bottom:1px solid var(--line);
 }
-.verdict-meta{display:flex;align-items:center;gap:7px;margin-bottom:5px}
+.verdict-meta{display:flex;align-items:center;gap:7px;margin-bottom:6px}
 .verdict-order{font-size:12.5px;font-weight:600;color:var(--text)}
 .verdict-kicker{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:500}
 .verdict-headline{
- font-size:20px;line-height:1.3;font-weight:500;color:var(--text);
- max-width:64ch;text-wrap:pretty;
+ font-size:21px;line-height:1.3;font-weight:500;color:var(--text);
+ max-width:62ch;text-wrap:pretty;
 }
 
-/* Horizontal Ledger Rows (Zero Nested Cards) */
-.ledger-table{border-bottom:1px solid var(--line)}
+/* Horizontal Ledger Rows */
+.ledger-table{margin-top:4px;border-bottom:1px solid var(--line)}
 .ledger-row{
  display:grid;
- grid-template-columns:minmax(140px,1.1fr) minmax(140px,1.2fr) minmax(110px,1fr);
+ grid-template-columns:minmax(145px,1.15fr) minmax(145px,1.2fr) minmax(110px,1fr);
  align-items:center;
  gap:12px;
- padding:10px 0;
+ padding:11px 0;
  border-bottom:1px solid var(--line);
  font-size:13.5px;
 }
@@ -310,48 +357,42 @@ input:focus,textarea:focus{border-color:var(--text);outline:none}
 .ledger-value{text-align:right;color:var(--body);font-weight:500;overflow-wrap:anywhere}
 .ledger-value.strong{color:var(--text);font-weight:600}
 .ledger-value.sub{font-size:12.5px;color:var(--muted);font-weight:400}
-.quiet-note{margin-top:8px;font-size:11.5px;color:var(--muted)}
+.quiet-note{margin-top:9px;font-size:11.5px;color:var(--muted)}
 
-/* Operator Action Checklist */
-.steps-section{margin-top:16px}
-.section-label{
- font-size:11px;font-weight:600;text-transform:uppercase;
- letter-spacing:.06em;color:var(--muted);margin-bottom:7px;
+/* Operator Action Box */
+.steps-card{
+ margin-top:22px;
+ padding:15px 17px;
+ border-radius:8px;
+ background:var(--subtle);
+ border:1px solid var(--line);
 }
-.steps-list{list-style:none;display:grid;gap:5px;font-size:13px;color:var(--body);line-height:1.48}
+.steps-list{list-style:none;display:grid;gap:6px;margin-top:7px;font-size:13px;color:var(--body);line-height:1.5}
 .steps-list li{display:flex;align-items:flex-start;gap:8px}
 .steps-arrow{font-family:var(--font-num);color:var(--muted);user-select:none;flex:none}
 
-/* Editable Customer Draft */
-.draft-section{padding-top:15px;border-top:1px solid var(--line)}
-.draft-bar{
- display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
- gap:8px;margin-bottom:7px;
+/* Integrity Footer inside Right Sheet */
+.sheet-foot{
+ padding-top:14px;
+ border-top:1px solid var(--line);
+ display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;
+ font-size:12px;color:var(--muted);
 }
-.draft-bar-left{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
-.draft-bar-right{display:flex;align-items:center;gap:6px}
-.draft-editor{
- width:100%;min-height:84px;max-height:200px;resize:vertical;
- background:var(--sidebar);border:1px solid var(--line);border-radius:6px;
- padding:11px 13px;font-size:13.5px;line-height:1.55;color:var(--text);
-}
-.draft-editor:focus{background:var(--surface);border-color:var(--text)}
-.copy-status{font-size:11.5px;color:var(--ok-fg);min-height:1.1em;margin-top:4px}
-.copy-status:empty{display:none}
+.guardrail-mark{font-size:11.5px;color:var(--ok-fg);font-weight:500}
 
-/* Footer */
+/* Page Footer */
 .bottombar{
  background:var(--surface);
  border-top:1px solid var(--line);
  font-size:11.5px;color:var(--muted);
 }
 .bottombar-inner{
- max-width:1280px;margin:0 auto;padding:9px 24px;
+ max-width:1300px;margin:0 auto;padding:9px 24px;
  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;
 }
 .sources-inline{color:var(--body)}
 
-@media(max-width:900px){
+@media(max-width:940px){
  .ledger-shell{grid-template-columns:1fr}
  .pane-left{border-right:none;border-bottom:1px solid var(--line)}
  .store-name{max-width:200px}
@@ -359,6 +400,9 @@ input:focus,textarea:focus{border-color:var(--text);outline:none}
 @media(max-width:560px){
  .topbar-inner,.workspace-wrap,.bottombar-inner,.csv-drawer-inner{padding-inline:14px}
  .pane-left,.pane-right{padding:18px 16px}
+ .top-order-row{grid-template-columns:1fr}
+ .btn-group{width:100%}
+ .btn-group .btn-primary{flex:1}
  .ledger-row{grid-template-columns:1fr auto;row-gap:4px}
  .ledger-value{grid-column:1 / -1;text-align:left}
 }
@@ -411,44 +455,68 @@ input:focus,textarea:focus{border-color:var(--text);outline:none}
 
 <main class="workspace-wrap">
  <div class="ledger-shell">
+  <!-- LEFT COLUMN: Unified Customer Dialogue (Question + Reply) -->
   <aside class="pane-left" aria-labelledby="case-heading">
    <div>
     <div class="pane-head">
-     <h2 class="editorial" id="case-heading">Обращение покупателя</h2>
-     <span class="pane-tag num">Read-only</span>
+     <h2 class="editorial" id="case-heading">Диалог с покупателем</h2>
+     <span class="shortcut-hint" aria-hidden="true"><kbd>Ctrl</kbd>+<kbd>↵</kbd></span>
     </div>
     <form class="form-stack" id="case-form" novalidate>
-     <div class="field">
-      <label for="order">Номер заказа</label>
-      <input class="num" id="order" name="order_id" type="text" placeholder="Например, DEMO-1042" maxlength="64" autocomplete="off" required>
-     </div>
-     <div class="field">
-      <div class="field-top">
-       <label for="question">Текст вопроса</label>
-       <span class="shortcut-hint" aria-hidden="true"><kbd>Ctrl</kbd>+<kbd>↵</kbd></span>
+     <div class="top-order-row">
+      <div class="field">
+       <label for="order">Заказ</label>
+       <input class="num" id="order" name="order_id" type="text" placeholder="DEMO-1042" maxlength="64" autocomplete="off" required>
       </div>
-      <textarea id="question" name="question" placeholder="Опишите вопрос покупателя обычным языком…" maxlength="800" minlength="3" required aria-describedby="privacy"></textarea>
+      <div class="btn-group">
+       <button class="btn btn-primary" id="analyze" type="submit">Выполнить сверку</button>
+       <button class="btn btn-ghost" id="reset-form" type="button" title="Очистить обращение">Сброс</button>
+      </div>
      </div>
-     <div class="btn-row">
-      <button class="btn btn-primary" id="analyze" type="submit">Выполнить сверку</button>
-      <button class="btn btn-ghost" id="reset-form" type="button">Сбросить</button>
+     <div class="field">
+      <label for="question">Входящий вопрос покупателя</label>
+      <textarea id="question" name="question" placeholder="Опишите вопрос покупателя обычным языком…" maxlength="800" minlength="3" required aria-describedby="privacy"></textarea>
      </div>
      <div class="inline-error" id="error" role="alert" hidden></div>
     </form>
 
     <div class="samples-block" id="samples" hidden>
-     <p class="samples-title">Быстрые сценарии</p>
-     <div class="chips" id="chips"></div>
+     <div class="chips" id="chips" aria-label="Быстрые демо-сценарии"></div>
     </div>
    </div>
 
-   <p class="privacy-foot" id="privacy">
-    Контакты и номера банковских карт автоматически маскируются до отправки в языковую модель.
-   </p>
+   <div class="reply-panel">
+    <div class="reply-bar">
+     <div class="reply-bar-left">
+      <label class="section-label" for="draft">Исходящий ответ</label>
+      <span class="pill ok" id="draft-tag" hidden></span>
+     </div>
+     <div class="reply-bar-right" id="draft-actions" hidden>
+      <button type="button" class="btn-link" id="reset-draft" hidden>Сбросить правки</button>
+      <button type="button" class="btn btn-primary btn-sm" id="copy">Копировать</button>
+     </div>
+    </div>
+
+    <div class="reply-placeholder" id="draft-empty">
+     После сверки здесь сразу появится проверенный черновик ответа покупателю.
+    </div>
+
+    <div class="skel-line skel-draft" id="draft-skeleton" hidden aria-hidden="true"></div>
+
+    <div class="reply-editor-wrap" id="draft-wrap" hidden>
+     <textarea class="draft-editor" id="draft" rows="4" spellcheck="true"></textarea>
+     <p class="copy-status" id="copy-msg" role="status"></p>
+    </div>
+
+    <p class="privacy-foot" id="privacy">
+     Контакты и номера банковских карт автоматически маскируются до обращения к модели.
+    </p>
+   </div>
   </aside>
 
+  <!-- RIGHT COLUMN: Pure Reconciliation Ledger & Operator Instructions -->
   <section class="pane-right" id="results" aria-labelledby="results-heading">
-   <h2 class="sr" id="results-heading">Результат сверки операции</h2>
+   <h2 class="sr" id="results-heading">Доказательная база и акт сверки</h2>
 
    <div class="empty-state" id="empty">
     <svg class="empty-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
@@ -456,8 +524,8 @@ input:focus,textarea:focus{border-color:var(--text);outline:none}
      <line x1="8" y1="8" x2="16" y2="8"></line>
      <line x1="8" y1="12" x2="13" y2="12"></line>
     </svg>
-    <strong id="empty-title">Готово к проверке обращения</strong>
-    <p id="empty-note">Введите номер заказа и текст вопроса слева, чтобы сверить данные магазина и операции в ЮKassa.</p>
+    <strong id="empty-title">Акт сверки систем и регламент</strong>
+    <p id="empty-note">Введите заказ и входящий вопрос слева — здесь отобразится сопоставление CRM магазина с данными MCP ЮKassa и инструкция сотруднику.</p>
    </div>
 
    <div class="skeleton-wrap" id="skeleton" hidden aria-hidden="true">
@@ -474,7 +542,7 @@ input:focus,textarea:focus{border-color:var(--text);outline:none}
        <div class="verdict-meta">
         <span class="verdict-order num" id="res-order"></span>
         <span aria-hidden="true">·</span>
-        <span class="verdict-kicker" id="res-intent">Акт сверки операции</span>
+        <span class="verdict-kicker" id="res-intent">Доказательная база (CRM ↔ ЮKassa)</span>
        </div>
        <h3 class="verdict-headline editorial" id="conclusion"></h3>
       </div>
@@ -484,25 +552,15 @@ input:focus,textarea:focus{border-color:var(--text);outline:none}
      <div class="ledger-table" id="ledger-rows" role="list" aria-label="Сверка по контурам"></div>
      <p class="quiet-note" id="quiet-note" hidden></p>
 
-     <div class="steps-section">
+     <div class="steps-card">
       <p class="section-label">Следующий шаг сотрудника</p>
       <ul class="steps-list" id="steps-list"></ul>
      </div>
     </div>
 
-    <div class="draft-section">
-     <div class="draft-bar">
-      <div class="draft-bar-left">
-       <label class="section-label" for="draft" style="margin:0">Черновик ответа покупателю</label>
-       <span class="pill ok" id="draft-tag"></span>
-      </div>
-      <div class="draft-bar-right">
-       <button type="button" class="btn-link" id="reset-draft" hidden>Сбросить правки</button>
-       <button type="button" class="btn btn-primary btn-sm" id="copy">Копировать</button>
-      </div>
-     </div>
-     <textarea class="draft-editor" id="draft" rows="3" spellcheck="true"></textarea>
-     <p class="copy-status" id="copy-msg" role="status"></p>
+    <div class="sheet-foot">
+     <span id="integrity-note">Все суммы в ответе слева сверены с полученными фактами</span>
+     <span class="num guardrail-mark" id="guardrail-badge">Контроль фактов: OK</span>
     </div>
    </div>
 
@@ -545,9 +603,9 @@ const receiptStates={
  canceled:["Ошибка регистрации","err"]
 };
 const intents={
- payment:"Акт сверки оплаты",
- refund:"Акт сверки возврата",
- receipt:"Сверка фискального чека 54-ФЗ",
+ payment:"Доказательная база · оплата",
+ refund:"Доказательная база · возврат",
+ receipt:"Доказательная база · чек 54-ФЗ",
  duplicate:"Проверка повторного списания"
 };
 const verdicts={
@@ -668,7 +726,7 @@ async function loadConfig(){
    }
    $("samples").hidden=!$("chips").childElementCount;
   }else{
-   $("order").placeholder="Номер заказа из CSV (например, TEST-1001)";
+   $("order").placeholder="TEST-1001";
   }
  }catch{
   write("store","Служба поддержки");
@@ -689,7 +747,7 @@ function renderResult(data){
  const currency=(payment&&payment.currency)||(invoice&&invoice.currency)||"RUB";
 
  write("res-order",data.order_id||"—");
- write("res-intent",intents[data.intent]||"Акт сверки операции");
+ write("res-intent",intents[data.intent]||"Доказательная база (CRM ↔ ЮKassa)");
  write("conclusion",humanizeAmounts(data.conclusion)||"Сводка не получена.");
 
  const vInfo=verdicts[data.verdict]||verdicts.confirmed;
@@ -722,7 +780,7 @@ function renderResult(data){
   addLedgerRow(rows,"Платёж в ЮKassa","Не подтверждён","err","Нет данных от шлюза","sub");
  }
 
- /* Row 3: Refunds (shown when checked or present) */
+ /* Row 3: Refunds */
  if(refunds.length||refundsChecked||data.intent==="refund"){
   if(refunds.length){
    const paidTotal=payment?Number(payment.amount):NaN;
@@ -746,7 +804,7 @@ function renderResult(data){
   }
  }
 
- /* Row 4: 54-FZ Receipts (shown only when checked or receipt intent; never wastes space otherwise) */
+ /* Row 4: 54-FZ Receipts (rendered only when relevant) */
  const qNote=$("quiet-note");
  if(receipts.length||receiptsChecked||data.intent==="receipt"){
   qNote.hidden=true;
@@ -781,12 +839,24 @@ function renderResult(data){
   stepsList.append(li);
  }
 
- /* Editable Draft */
+ /* Right Sheet Integrity Note */
+ write("integrity-note",payment||invoice
+  ?"Все суммы в ответе слева сверены с полученными фактами"
+  :"Внешние суммы не использовались — черновик нейтрален");
+ write("guardrail-badge",data.draft_source==="llm"?"Guardrail: OK":"Шаблон: OK");
+
+ /* Left Column Outgoing Reply */
  originalDraft=humanizeAmounts(data.draft||"");
  $("draft").value=originalDraft;
  $("reset-draft").hidden=true;
  $("copy").disabled=!originalDraft;
+ const dTag=$("draft-tag");
  write("draft-tag",draftSources[data.draft_source]||draftSources.template);
+ dTag.hidden=false;
+ $("draft-actions").hidden=false;
+ $("draft-skeleton").hidden=true;
+ $("draft-empty").hidden=true;
+ $("draft-wrap").hidden=false;
  write("copy-msg","");
 
  /* Footer Sources */
@@ -806,13 +876,15 @@ $("csv-toggle").addEventListener("click",()=>{
  write("csv-sign",nextHidden?"+":"−");
 });
 
-/* Form Submission & Keyboard Shortcuts */
-$("question").addEventListener("keydown",e=>{
+/* Keyboard Shortcuts */
+function submitShortcut(e){
  if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){
   e.preventDefault();
   $("case-form").requestSubmit();
  }
-});
+}
+$("question").addEventListener("keydown",submitShortcut);
+$("order").addEventListener("keydown",submitShortcut);
 
 $("reset-form").addEventListener("click",()=>{
  $("case-form").reset();
@@ -820,8 +892,13 @@ $("reset-form").addEventListener("click",()=>{
  $("result").hidden=true;
  $("skeleton").hidden=true;
  $("empty").hidden=false;
- write("empty-title","Готово к проверке обращения");
- write("empty-note","Введите номер заказа и текст вопроса слева, чтобы сверить данные магазина и операции в ЮKassa.");
+ $("draft-wrap").hidden=true;
+ $("draft-skeleton").hidden=true;
+ $("draft-tag").hidden=true;
+ $("draft-actions").hidden=true;
+ $("draft-empty").hidden=false;
+ write("empty-title","Акт сверки систем и регламент");
+ write("empty-note","Введите заказ и входящий вопрос слева — здесь отобразится сопоставление CRM магазина с данными MCP ЮKassa и инструкция сотруднику.");
  write("sources-line","ожидание запроса");
  write("copy-msg","");
  $("order").focus();
@@ -850,11 +927,16 @@ $("case-form").addEventListener("submit",async e=>{
   return;
  }
  btn.disabled=true;
- btn.textContent="Сверяем данные…";
+ btn.textContent="Сверяем…";
  $("results").setAttribute("aria-busy","true");
  $("empty").hidden=true;
  $("result").hidden=true;
  $("skeleton").hidden=false;
+ $("draft-empty").hidden=true;
+ $("draft-wrap").hidden=true;
+ $("draft-tag").hidden=true;
+ $("draft-actions").hidden=true;
+ $("draft-skeleton").hidden=false;
  write("announce","Выполняется сверка по заказу.");
  try{
   const response=await fetch("/api/analyze",{
@@ -868,9 +950,11 @@ $("case-form").addEventListener("submit",async e=>{
    throw Error(typeof data?.error==="string"?data.error:"Не удалось выполнить сверку обращения.");
   }
   renderResult(data);
-  write("announce","Результат сверки готов.");
+  write("announce","Результат сверки и черновик ответа готовы.");
  }catch(ex){
   $("skeleton").hidden=true;
+  $("draft-skeleton").hidden=true;
+  $("draft-empty").hidden=false;
   $("empty").hidden=false;
   write("empty-title","Проверка не завершена");
   write("empty-note","Исправьте данные запроса или повторите попытку.");
@@ -966,6 +1050,10 @@ $("import-apply").addEventListener("click",async()=>{
   $("import-file").value="";
   write("file-chosen","Выбрать CSV…");
   $("result").hidden=true;
+  $("draft-wrap").hidden=true;
+  $("draft-tag").hidden=true;
+  $("draft-actions").hidden=true;
+  $("draft-empty").hidden=false;
   $("empty").hidden=false;
   write("empty-title","Таблица заказов обновлена");
   write("empty-note","Загружено заказов: "+data.order_count+". Введите номер заказа для новой проверки.");
