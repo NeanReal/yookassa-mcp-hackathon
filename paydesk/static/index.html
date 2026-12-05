@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Платёжный разбор</title>
+<style>
+:root{color-scheme:light;--text:#172c29;--muted:#4e625d;--line:#dce7e1;--bg:#edf3ef;--green:#116e51;--mint:#dff4e7;--nav:#102d27;--radius:20px;--white:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.53 system-ui,-apple-system,"Segoe UI",sans-serif}button,input,textarea{font:inherit}button{cursor:pointer}button:disabled{cursor:default;opacity:.65}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #259b73;outline-offset:3px}h1,h2,p{margin:0}header{background:var(--nav);color:#fff}.wrap{max-width:1220px;margin:auto;padding-inline:30px}
+.bar{min-height:77px;display:flex;align-items:center;justify-content:space-between;gap:14px}.brand{display:flex;gap:13px;align-items:center;font-size:17px;font-weight:800;letter-spacing:-.02em}.logo{width:37px;height:37px;display:grid;place-items:center;border-radius:11px;background:#a6eac5;color:#103d2e}.logo svg{width:23px}.store{font-size:13px;color:#dcf4e8;font-weight:650;max-width:48%;text-align:right;overflow-wrap:anywhere}
+main{padding-block:28px 40px}.hero{background:#193b32;color:#fff;border-radius:26px;min-height:190px;padding:31px 38px;display:grid;grid-template-columns:1.55fr .65fr;align-items:center;gap:24px;position:relative;overflow:hidden}.hero::after{content:"";position:absolute;right:-110px;top:-99px;width:440px;height:440px;border:1px solid #3b6054;border-radius:50%;box-shadow:0 0 0 29px #24473d,0 0 0 30px #3b6054,0 0 0 60px #24473d,0 0 0 61px #3b6054;pointer-events:none;opacity:.45}.hero>div{z-index:1}.eyebrow{text-transform:uppercase;letter-spacing:.13em;font-weight:750;font-size:11px;color:#a8e7c7}.hero h1{font-size:clamp(28px,4vw,47px);line-height:1.07;letter-spacing:-.047em;margin:8px 0 10px}.hero p{color:#d9eae2;max-width:530px}.badgebox{display:grid;justify-items:start;gap:8px;align-content:center;justify-self:end;min-width:220px}.hero-badge{display:flex;gap:8px;align-items:center;background:#284e42;border:1px solid #507265;border-radius:8px;color:#f0fff6;padding:6px 11px;font-size:12px;font-weight:650}.hero-badge::before{content:"";background:#96e9bd;border-radius:50%;width:7px;height:7px;flex:none}
+.grid{display:grid;grid-template-columns:minmax(0, .85fr) minmax(0,1.15fr);gap:18px;margin-top:18px;align-items:start}.card{background:var(--white);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 8px 22px #1a38290a}.pad{padding:24px}.cardhead{display:flex;gap:12px;align-items:flex-start;margin-bottom:18px}.number{display:grid;place-items:center;flex:none;width:29px;height:29px;background:var(--mint);color:#125d46;font-size:12px;font-weight:800;border-radius:8px}.card h2{font-size:22px;line-height:1.26;letter-spacing:-.026em}.sub{color:var(--muted);font-size:13px;margin-top:3px}.field{display:grid;gap:5px;margin-bottom:15px}label{font-weight:750;font-size:13px}input,textarea{color:var(--text);background:#f8fbf9;border:1px solid #cbd9d1;border-radius:10px;padding:10px 12px;width:100%;min-width:0}textarea{resize:vertical;min-height:100px}input::placeholder,textarea::placeholder{color:#60736c}.btn{border:1px solid transparent;border-radius:9px;padding:9px 13px;font-weight:750}.primary{background:#126b4f;color:white;display:inline-flex;gap:8px;align-items:center;justify-content:center;min-height:44px;width:100%}.primary:hover:not(:disabled){background:#09583f}.secondary{background:#fff;border-color:#cddad2;color:#1c533f}.secondary:hover:not(:disabled){background:#eff8f2}.samples{margin-top:19px;border-top:1px solid var(--line);padding-top:15px}.samples>p{font-size:12px;font-weight:750;color:#3e5650;margin-bottom:8px}.chips{display:flex;gap:7px;flex-wrap:wrap}.chip{padding:5px 8px;font-size:12px;border:1px solid var(--line);border-radius:7px;font-weight:700;background:#f4f8f5;color:#215342}.chip:hover{background:#e5f4e9}.note{margin-top:14px;font-size:12px;color:var(--muted)}.error{margin:12px 0 0;padding:9px 12px;border-radius:8px;background:#fff0eb;color:#822e23;border:1px solid #edcec1;font-weight:650}.empty{margin-top:10px;border:1px dashed #c9dbd1;border-radius:14px;min-height:245px;background:#f7faf8;display:grid;place-content:center;justify-items:center;text-align:center;padding:25px;gap:8px;color:var(--muted)}.empty strong{font-size:17px;color:var(--text)}.empty svg{width:40px;height:40px;stroke:#1d6b51;margin-bottom:5px}
+.summary{background:#e9f6ec;border:1px solid #d5e9d9;border-radius:12px;padding:13px 15px;overflow-wrap:anywhere}.kicker{color:#3d5d50;font-weight:800;font-size:11px;text-transform:uppercase;letter-spacing:.08em;margin-bottom:3px}.summary #conclusion{font-weight:690;font-size:15px}.facts{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:11px}.fact{min-width:0;border:1px solid var(--line);border-radius:11px;padding:10px 12px}.fact strong{display:block;overflow-wrap:anywhere}.fact span{font-size:12px;color:var(--muted)}.timeline{list-style:none;padding:0;margin:13px 0 0;display:grid;gap:7px}.timeline li{display:flex;align-items:flex-start;gap:8px;color:#3f5750;font-size:13px;overflow-wrap:anywhere}.timeline li::before{content:"";height:8px;width:8px;border:1px solid #427e66;background:#def1e4;border-radius:45%;margin-top:5px;flex:none}.outputs{display:grid;gap:10px;margin-top:12px}.draft{border:1px solid var(--line);border-radius:11px;padding:13px 14px;background:#f9fbfa}.draft-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}.draft-head button{font-size:12px;padding:4px 8px}.draft p,.next p:last-child{white-space:pre-wrap;overflow-wrap:anywhere}.next{padding:9px 12px;border-left:3px solid #47a77d;background:#f4f8f5;border-radius:2px 8px 8px 2px}.copy-msg{font-size:12px;color:#135f45;min-height:1em}.copy-msg:empty{display:none}.foot{display:flex;gap:8px;align-items:flex-start;margin-top:15px;color:var(--muted);font-size:12px}.foot>span:first-child{color:#176748} [hidden]{display:none!important}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:850px){.hero{grid-template-columns:1fr;gap:16px;padding:27px}.badgebox{justify-self:start;display:flex;flex-wrap:wrap}.grid{grid-template-columns:1fr}.empty{min-height:180px}}@media(max-width:490px){.wrap{padding-inline:13px}.bar{min-height:61px}.hero{padding:21px;border-radius:18px}.hero p,.hero-badge{font-size:12px}.pad{padding:17px}main{padding-block:16px 27px}.chip{padding:5px 7px}.card h2{font-size:20px}}
+</style>
+</head>
+<body>
+<header><div class="wrap bar"><div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11a2 2 0 0 1 2 2v3M5 4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6M3 9h15m-11 5h4"/><circle cx="16" cy="15" r="3.5"/><path d="m18.7 17.7 2.3 2.3"/></svg></span>Платёжный разбор</div><div class="store" id="store">Загрузка магазина…</div></div></header>
+<main class="wrap">
+<section class="hero" aria-labelledby="heading"><div><p class="eyebrow">Рабочее место поддержки</p><h1 id="heading">Что случилось с оплатой?</h1><p>Проверьте платёж и возвраты по номеру заказа. Из подтверждённых фактов соберём черновик ответа покупателю.</p></div><div class="badgebox" aria-label="Режим работы"><span class="hero-badge" id="mode">Проверяем источник данных</span><span class="hero-badge" id="model">Модель: загрузка настроек</span></div></section>
+<div class="grid">
+<section class="card pad" aria-labelledby="case-heading"><div class="cardhead"><span class="number" aria-hidden="true">01</span><div><h2 id="case-heading">Обращение клиента</h2><p class="sub">Достаточно номера заказа и сути вопроса.</p></div></div>
+<form id="case-form"><div class="field"><label for="order">Номер заказа</label><input id="order" name="order_id" placeholder="Например, DEMO-1042" maxlength="64" autocomplete="off" required></div><div class="field"><label for="question">Что написал покупатель</label><textarea id="question" name="question" placeholder="Например: деньги списали, а заказ всё ещё не оплачен" maxlength="800" minlength="3" required aria-describedby="privacy"></textarea></div><button class="btn primary" id="analyze" type="submit">Разобрать обращение <span aria-hidden="true">→</span></button><div class="error" id="error" role="alert" hidden></div></form>
+<div class="samples" id="samples" hidden><p id="samples-label">Учебные примеры</p><div class="chips" id="chips"></div></div><p class="note" id="privacy">Не вводите номера карт, пароли или контакты покупателя.</p></section>
+<section class="card pad" aria-labelledby="results-heading" id="results"><div class="cardhead"><span class="number" aria-hidden="true">02</span><div><h2 id="results-heading">Результат проверки</h2><p class="sub" id="result-meta">Статус, источники и черновик ответа.</p></div></div>
+<div class="empty" id="empty"><svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="27" height="32" rx="4"></rect><path d="M13 16h14M13 23h7"></path><circle cx="31" cy="31" r="7" fill="#f7faf8"></circle><path d="m36 36 6 6"></path></svg><strong id="empty-title">Пока нет результата</strong><span id="empty-note">Заполните обращение или выберите один из примеров.</span></div>
+<div id="result" hidden><div class="summary"><p class="kicker">Сводка по обращению</p><p id="conclusion"></p></div><div class="facts"><div class="fact"><p class="kicker">Платёж</p><strong id="payment-state"></strong><span id="payment-amount"></span></div><div class="fact"><p class="kicker">Возвраты</p><strong id="refund-count"></strong><span id="refund-info"></span></div></div><p class="sr" id="sources-label">Проверенные источники</p><ul class="timeline" id="sources" aria-labelledby="sources-label"></ul><div class="outputs"><div class="next"><p class="kicker">Следующий шаг</p><p id="next"></p></div><div class="draft"><div class="draft-head"><p class="kicker">Черновик для покупателя</p><button class="btn secondary" id="copy" type="button">Копировать</button></div><p id="draft"></p><p class="copy-msg" id="copy-msg" role="status"></p></div></div></div>
+<div class="sr" role="status" id="announce"></div>
+</section>
+</div>
+<p class="foot"><span aria-hidden="true">●</span><span>Только чтение: сервис не списывает деньги, не оформляет возвраты и не отправляет сообщения.</span></p>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const examples=[
+ ["DEMO-1042","Заказ не оплачен","Деньги списали, но магазин пишет, что заказ не оплачен. Платёж прошёл?"],
+ ["DEMO-1043","Частичный возврат","Сделали возврат, но пришла только часть суммы. Что вернули по заказу?"],
+ ["DEMO-999","Заказ не найден","Проверьте оплату, пожалуйста. Какой сейчас статус?"]
+];
+const states={succeeded:"Успешно",pending:"В обработке",waiting_for_capture:"Ожидает подтверждения",canceled:"Отменён",cancelled:"Отменён",refunded:"Возвращён",failed:"Ошибка"};
+const intents={payment_status:"статус оплаты",refund_status:"статус возврата",payment_mismatch:"сверка платежа",payment:"оплата",refund:"возврат",duplicate:"возможное повторное списание",unknown:"неопределённое обращение"};
+const isDemo=mode=>["demo","fixtures","fixture","mock","sample","offline"].includes(String(mode||"").toLowerCase());
+function modeText(mode){if(isDemo(mode))return "Учебные данные · без ЮKassa";if(mode)return "ЮKassa · тестовый магазин";return "Источник не определён";}
+function modelText(value){if(value===true)return "Языковая модель использована";if(value===false)return "Резервный режим · без модели";const v=String(value||"").toLowerCase();if(!v)return "Модель не подтверждена";if(/fallback|disabled|rules|off|unavailable|error|fixture|mock|demo/.test(v))return "Резервный режим · без модели";if(v==="not_used")return "Модель не вызывалась";if(['openai','configured','llm','used','live','ok','enabled'].includes(v))return "Языковая модель использована";return "Модель: "+String(value);}
+function statusText(status){return status==null?"Статус не указан":states[String(status)]||"Статус: "+String(status);}
+function money(e){if(!e)return "";const a=e.amount&&typeof e.amount==="object"?e.amount.value:e.amount;const c=e.amount&&typeof e.amount==="object"?e.amount.currency:e.currency;if(a==null||a==="")return "";const n=Number(a);if(!Number.isFinite(n))return "";try{return new Intl.NumberFormat("ru-RU",c?{style:"currency",currency:String(c)}:{maximumFractionDigits:2}).format(n);}catch{return new Intl.NumberFormat("ru-RU").format(n)+(c?" "+String(c):"");}}
+function write(id,value){$(id).textContent=value==null?"":String(value);}
+function sample(order,label,question){const b=document.createElement("button");b.className="chip";b.type="button";b.textContent=label;b.title=order;b.addEventListener("click",()=>{$("order").value=order;if(question)$("question").value=question;($("question").value?$("analyze"):$("question")).focus();});$("chips").append(b);}
+async function config(){
+ try{
+  const res=await fetch("/api/config",{headers:{Accept:"application/json"}});if(!res.ok)throw Error();
+  const data=await res.json();write("store",data.store_name||"Служба поддержки");write("mode",modeText(data.mode));write("model",data.model?"Модель: "+String(data.model).slice(0,65):"Модель не настроена");
+  if(isDemo(data.mode)){examples.forEach(e=>sample(...e));$("samples").hidden=false;}
+  else {
+   const orders=Array.isArray(data.orders)?data.orders.filter(x=>typeof x==="string").slice(0,4):[];
+   if(orders.length){write("samples-label","Заказы для проверки");orders.forEach(order=>sample(order,order));$("samples").hidden=false;}
+   $("order").placeholder="Введите номер заказа";
+   write("empty-note","Заполните обращение, чтобы проверить платёж.");
+  }
+ }catch{write("store","Служба поддержки");write("mode","Настройки недоступны");write("model","Модель не подтверждена");write("empty-note","Заполните обращение, чтобы проверить платёж.");}
+}
+function display(data){
+ const payment=data.payment&&typeof data.payment==="object"?data.payment:null;
+ const refunds=Array.isArray(data.refunds)?data.refunds.filter(e=>e&&typeof e==="object"):[];
+ const refundsChecked=Array.isArray(data.sources)&&data.sources.some(s=>typeof s==="string"&&s.includes("get_refunds_list"));
+ const meta=[data.order_id,data.intent?intents[data.intent]||null:null,data.mode?modeText(data.mode):null,modelText(data.llm)].filter(Boolean);
+ write("result-meta",meta.join(" · "));
+ write("conclusion",data.conclusion||"Сводка не получена.");
+ write("payment-state",payment?statusText(payment.status):"Не подтверждён");
+ write("payment-amount",payment?money(payment):"Нет подтверждённых данных");
+ write("refund-count",refunds.length?String(refunds.length)+(refunds.length===1?" запись":" записей"):refundsChecked?"Не найдены":payment?"Не подтверждены":"Нет данных");
+ write("refund-info",refunds.map(e=>[statusText(e.status),money(e)].filter(Boolean).join(" · ")).join("; "));
+ const sources=$("sources");sources.replaceChildren();
+ if(Array.isArray(data.sources)) for(const source of data.sources){if(typeof source!=="string"||!source.trim())continue;const li=document.createElement("li");li.textContent=source;sources.append(li);}
+ sources.hidden=!sources.childElementCount;
+ write("next",data.next_step||"Проверьте сведения вручную.");
+ write("draft",data.draft||"Черновик не подготовлен.");
+ $("copy").disabled=!data.draft;
+ write("copy-msg","");$("empty").hidden=true;$("result").hidden=false;
+}
+$("case-form").addEventListener("submit",async e=>{
+ e.preventDefault();const order_id=$("order").value.trim();const question=$("question").value.trim();const button=$("analyze"),error=$("error");
+ error.hidden=true;if(!order_id||question.length<3){error.textContent="Укажите номер заказа и опишите вопрос хотя бы тремя символами.";error.hidden=false;return;}
+ button.disabled=true;button.textContent="Проверяем обращение…";$("results").setAttribute("aria-busy","true");$("result").hidden=true;$("empty").hidden=false;
+ write("result-meta","Статус, источники и черновик ответа.");write("empty-title","Проверяем обращение");write("empty-note","Уточняем статус платежа и сведения о возвратах.");write("announce","Проверяем обращение.");
+ try{
+  const response=await fetch("/api/analyze",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({order_id,question})});
+  let data;try{data=await response.json();}catch{throw Error("Сервер не вернул результат. Попробуйте позже.");}
+  if(!response.ok||!data||data.error){const message=typeof data?.error==="string"?data.error:"Не удалось разобрать обращение.";throw Error(message);}
+  display(data);write("announce","Результат проверки готов.");
+ }catch(ex){
+  write("error",ex.message||"Не удалось связаться с сервером.");error.hidden=false;
+  write("empty-title","Проверка не завершена");write("empty-note","Исправьте запрос или повторите попытку.");
+ }finally{button.disabled=false;button.textContent="Разобрать обращение →";$("results").removeAttribute("aria-busy");}
+});
+$("copy").addEventListener("click",async()=>{
+ try{await navigator.clipboard.writeText($("draft").textContent);write("copy-msg","Черновик скопирован.");}
+ catch{const selection=window.getSelection();const range=document.createRange();range.selectNodeContents($("draft"));selection.removeAllRanges();selection.addRange(range);write("copy-msg","Текст выделен. Скопируйте его с клавиатуры.");}
+});
+config();
+</script>
+</body>
+</html>
