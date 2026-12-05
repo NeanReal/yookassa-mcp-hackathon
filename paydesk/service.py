@@ -1,7 +1,11 @@
 """Import, bounded diagnostic plan, reconciliation and factual draft."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 import csv
+import io
+import os
+import tempfile
+from threading import RLock
 import re
 import uuid
 from pathlib import Path
@@ -19,25 +23,68 @@ REFUND_STATES = {"pending", "succeeded", "canceled"}
 CURRENCY = re.compile(r"[A-Z]{3}\Z")
 
 
+MAX_IMPORT_BYTES = 262_144
+MAX_ORDER_ROWS = 5_000
+
+
 def import_orders(path: Path):
     with path.open(encoding="utf-8-sig", newline="") as stream:
-        if path.stat().st_size > 4_000_000:
-            raise ValueError("CSV должен быть не больше 4 МБ.")
-        reader = csv.DictReader(stream)
-        if not {"order_id", "payment_id"}.issubset(reader.fieldnames or ()):
-            raise ValueError("Нужны столбцы order_id и payment_id.")
-        orders = {}
+        if path.stat().st_size > MAX_IMPORT_BYTES:
+            raise ValueError("CSV должен быть не больше 256 КиБ.")
+        return parse_orders(stream.read())
+
+
+def parse_orders(text: str):
+    if len(text.encode("utf-8")) > MAX_IMPORT_BYTES:
+        raise ValueError("CSV должен быть не больше 256 КиБ.")
+    stream = io.StringIO(text.lstrip("\ufeff"), newline="")
+    start = stream.readline()
+    stream.seek(0)
+    separator = ";" if start.count(";") > start.count(",") else ","
+    reader = csv.DictReader(stream, delimiter=separator, strict=True)
+    orders = {}
+    payments = set()
+    try:
+        fields = reader.fieldnames or []
+        if len(fields) != 2 or set(fields) != {"order_id", "payment_id"}:
+            raise ValueError("Нужны ровно два столбца: order_id и payment_id.")
         for i, row in enumerate(reader, 2):
+            if len(orders) >= MAX_ORDER_ROWS:
+                raise ValueError("В CSV может быть не более 5 000 заказов.")
             oid = (row["order_id"] or "").strip().upper()
             pid = (row["payment_id"] or "").strip()
-            if not ORDER.fullmatch(oid) or oid in orders:
+            if None in row or not ORDER.fullmatch(oid) or oid in orders:
                 raise ValueError(f"Недопустимый или повторный номер заказа: строка {i}.")
             try:
                 pid = str(uuid.UUID(pid))
             except ValueError as exc:
                 raise ValueError(f"Некорректный payment_id: строка {i}.") from exc
+            if pid in payments:
+                raise ValueError(f"Один платёж привязан к двум заказам: строка {i}.")
             orders[oid] = pid
-        return orders
+            payments.add(pid)
+    except csv.Error as exc:
+        raise ValueError("Не удалось прочитать CSV. Проверьте разделители и кавычки.") from exc
+    if not orders:
+        raise ValueError("В CSV нет заказов.")
+    return orders
+
+
+def persist_orders(path: Path, orders: dict):
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="",
+                                         dir=path.parent, delete=False) as out:
+            temporary = Path(out.name)
+            writer = csv.writer(out)
+            writer.writerow(("order_id","payment_id"))
+            writer.writerows(orders.items())
+            out.flush()
+            os.fsync(out.fileno())
+        os.replace(temporary,path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 
 def money(raw):
@@ -77,6 +124,21 @@ class Desk:
     mcp: object
     planner: object | None
     mode: str
+    orders_path: Path | None = None
+    lock: RLock = field(default_factory=RLock, init=False, repr=False)
+
+    def update_orders(self, text: str, *, apply: bool):
+        parsed = parse_orders(text)
+        if apply:
+            with self.lock:
+                if self.orders_path is not None:
+                    persist_orders(self.orders_path, parsed)
+                self.orders = parsed
+        return len(parsed)
+
+    def snapshot_orders(self):
+        with self.lock:
+            return dict(self.orders)
 
     def analyze(self, order_id, question):
         order_id = order_id.strip().upper()
@@ -85,7 +147,8 @@ class Desk:
             "llm":"not_used", "payment":None, "refunds":[], "sources":[],
             "conclusion":"", "next_step":"", "draft":"",
         }
-        pid = self.orders.get(order_id)
+        with self.lock:
+            pid = self.orders.get(order_id)
         if pid is None:
             return dict(result, conclusion="Заказ не найден в загруженной таблице.",
                         next_step="Сверьте номер заказа или обновите CSV. Не обещайте возврат.",
