@@ -1,4 +1,4 @@
-"""Local support desk service. Read-only MCP diagnostics; no financial write operations."""
+"""Local and public-demo support desk service. Read-only MCP diagnostics; no financial writes."""
 
 from __future__ import annotations
 
@@ -15,12 +15,31 @@ from .model import OpenAIPlanner
 from .service import DemoMCP, Desk, import_orders
 
 ROOT = Path(__file__).resolve().parent.parent
+_HOST_TOKEN = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-*:")
+
+
+def _parse_allowed_hosts(mode: str, *, in_process_test: bool) -> list[str]:
+    raw = os.getenv("PAYDESK_ALLOWED_HOSTS", "").strip()
+    if raw:
+        hosts = [h.strip() for h in raw.split(",") if h.strip()]
+        if not hosts or any(any(ch not in _HOST_TOKEN for ch in h) for h in hosts):
+            raise ValueError("Некорректный формат PAYDESK_ALLOWED_HOSTS.")
+        if mode == "sandbox" and "*" in hosts:
+            raise ValueError("Для режима sandbox запрещён шаблон '*': укажите доверенные хосты явно.")
+    else:
+        hosts = ["127.0.0.1", "localhost"]
+    if in_process_test and "testserver" not in hosts and "*" not in hosts:
+        hosts.append("testserver")
+    return hosts
 
 
 def from_environment() -> Desk:
     mode = os.getenv("PAYDESK_MODE", "demo")
     if mode not in {"demo", "sandbox"}:
         raise ValueError("Доступны только режимы demo и sandbox.")
+    public_demo = os.getenv("PAYDESK_PUBLIC_DEMO", "").strip().lower() in {"true", "1", "yes"}
+    if public_demo and mode != "demo":
+        raise ValueError("PAYDESK_PUBLIC_DEMO разрешён только в режиме demo без платёжного токена.")
     path = Path(os.getenv("PAYDESK_ORDERS") or str(ROOT / "examples/orders.csv"))
     base, model = os.getenv("LLM_BASE_URL"), os.getenv("LLM_MODEL")
     if bool(base) != bool(model):
@@ -59,10 +78,12 @@ class OrderImport(BaseModel):
 def create_app(desk: Desk | None = None, store_name: str | None = None) -> FastAPI:
     in_process_test = desk is not None
     desk = desk or from_environment()
+    public_demo = os.getenv("PAYDESK_PUBLIC_DEMO", "").strip().lower() in {"true", "1", "yes"}
+    if public_demo and desk.mode != "demo":
+        raise ValueError("PAYDESK_PUBLIC_DEMO разрешён только в режиме demo.")
+
     app = FastAPI(title="Платёжный разбор", docs_url=None, redoc_url=None, openapi_url=None)
-    allowed_hosts = ["127.0.0.1", "localhost"]
-    if in_process_test:
-        allowed_hosts.append("testserver")
+    allowed_hosts = _parse_allowed_hosts(desk.mode, in_process_test=in_process_test)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
     name = store_name or os.getenv("PAYDESK_STORE_NAME", "Тестовый магазин")
 
@@ -99,6 +120,7 @@ def create_app(desk: Desk | None = None, store_name: str | None = None) -> FastA
         return {
             "store_name": name,
             "mode": desk.mode,
+            "public_demo": public_demo,
             "order_count": len(orders),
             "model": desk.planner.model if desk.planner else None,
             "mcp_url": mcp_endpoint,
@@ -120,6 +142,13 @@ def create_app(desk: Desk | None = None, store_name: str | None = None) -> FastA
 
     @app.post("/api/orders/import")
     def import_mapping(payload: OrderImport):
+        if public_demo and payload.apply:
+            return JSONResponse(
+                {
+                    "error": "В публичном демо-стенде замена общей таблицы отключена, чтобы сохранить сценарии для всех участников. Предпроверка CSV доступна."
+                },
+                status_code=403,
+            )
         try:
             count = desk.update_orders(payload.csv_text, apply=payload.apply)
         except (ValueError, UnicodeError) as exc:

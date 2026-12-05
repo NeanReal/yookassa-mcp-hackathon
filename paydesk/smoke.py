@@ -20,16 +20,23 @@ def check_demo() -> int:
     partial = desk.analyze("DEMO-1043", "Почему вернулась только часть и где чек?")
     hold = desk.analyze("DEMO-1044", "Деньги заморозили на карте, почему заказ не оплачен?")
     invoice = desk.analyze("DEMO-1045", "Выставили счёт, проверьте статус оплаты.")
+    retry = desk.analyze("DEMO-1046", "Первая оплата отменилась, я оплатил со второй попытки, а заказ отменён!")
     missing = desk.analyze("DEMO-999", "Оплата прошла?")
     checks = [
         (
             "DEMO-1042: платёж 1 290 ₽ успешен, выявлено расхождение со статусом заказа unpaid",
-            paid["payment"] == {"status": "succeeded", "amount": "1290.00", "currency": "RUB", "created_at": "2026-12-05T10:15:00.000Z"}
+            paid["payment"]
+            == {
+                "status": "succeeded",
+                "amount": "1290.00",
+                "currency": "RUB",
+                "created_at": "2026-12-05T10:15:00.000Z",
+            }
             and paid["verdict"] == "mismatch"
             and len(paid["sources"]) == 2,
         ),
         (
-            "DEMO-1043: частичный возврат 900 ₽ из 3 000 ₽ + проверка чека 54-ФЗ",
+            "DEMO-1043: частичный возврат 900 ₽ из 3 000 ₽ + чек возврата по refund_id",
             partial["intent"] == "refund"
             and partial["payment"] is not None
             and partial["payment"]["amount"] == "3000.00"
@@ -47,6 +54,13 @@ def check_demo() -> int:
             "DEMO-1045: выставленный счёт 1 800 ₽ ожидает оплаты (get_invoice)",
             invoice["invoice"] == {"status": "pending", "amount": "1800.00", "currency": "RUB"}
             and invoice["payment"] is None,
+        ),
+        (
+            "DEMO-1046: автономный поиск успешной повторной оплаты 1 990 ₽ через get_payments",
+            retry["payment"] is not None
+            and retry["payment"]["status"] == "canceled"
+            and retry["verdict"] == "mismatch"
+            and "Демо-данные: get_payments" in retry["sources"],
         ),
         (
             "DEMO-999: неизвестный заказ без внешних вызовов",

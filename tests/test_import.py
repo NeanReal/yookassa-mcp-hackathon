@@ -87,6 +87,34 @@ class ImportTest(unittest.TestCase):
         ext = self.client.get("/api/orders/template?extended=true")
         self.assertEqual(ext.text, "order_id,payment_id,invoice_id,order_status,order_amount\n")
 
+    def test_public_demo_allows_preview_but_blocks_apply_and_accepts_custom_host(self):
+        import os
+
+        demo_desk = Desk(import_orders(self.csv), DemoMCP(), None, "demo")
+        with patch.dict(
+            os.environ,
+            {"PAYDESK_PUBLIC_DEMO": "true", "PAYDESK_ALLOWED_HOSTS": "demo.paydesk.test,localhost"},
+        ):
+            pub = TestClient(create_app(demo_desk))
+            cfg = pub.get("/api/config", headers={"Host": "demo.paydesk.test"})
+            self.assertEqual(cfg.status_code, 200)
+            self.assertTrue(cfg.json()["public_demo"])
+            preview = pub.post(
+                "/api/orders/import",
+                headers={"Host": "demo.paydesk.test"},
+                json={"csv_text": OTHER, "apply": False},
+            )
+            self.assertEqual(preview.status_code, 200)
+            blocked = pub.post(
+                "/api/orders/import",
+                headers={"Host": "demo.paydesk.test"},
+                json={"csv_text": OTHER, "apply": True},
+            )
+            self.assertEqual(blocked.status_code, 403)
+        with patch.dict(os.environ, {"PAYDESK_ALLOWED_HOSTS": "*"}):
+            with self.assertRaisesRegex(ValueError, "sandbox"):
+                create_app(self.desk)
+
 
 if __name__ == "__main__":
     unittest.main()

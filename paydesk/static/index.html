@@ -61,6 +61,7 @@ const examples=[
  ["DEMO-1043","Частичный возврат + чек","Сделали возврат, но пришла только часть суммы. Что вернули по заказу и есть ли чек?"],
  ["DEMO-1044","Холд (ожидает capture)","Деньги заморозили на карте, почему заказ до сих пор висит не оплаченным?"],
  ["DEMO-1045","Выставленный счёт","Мне выставили счёт на оплату заказа, проверьте его актуальный статус."],
+ ["DEMO-1046","Повторная оплата","Первая попытка оплаты не прошла, я оплатил со второго раза, а заказ отменён!"],
  ["DEMO-999","Заказ не найден","Проверьте оплату, пожалуйста. Какой сейчас статус заказа?"]
 ];
 const states={succeeded:"Успешно",pending:"Ожидает оплаты",waiting_for_capture:"Ожидает подтверждения (холд)",canceled:"Отменён",cancelled:"Отменён",refunded:"Возвращён",failed:"Ошибка"};
@@ -87,9 +88,11 @@ async function config(){
   const data=await res.json();write("store",data.store_name||"Служба поддержки");write("mode",modeText(data.mode));write("model",data.model?"Модель: "+String(data.model).slice(0,65):"Модель не настроена (демо-правила)");
   const count=Number.isSafeInteger(data.order_count)&&data.order_count>=0?data.order_count:null;
   write("mapping-count",count===null?"Число загруженных заказов неизвестно.":"Заказов в текущей таблице: "+count+".");
-  write("import-rule",isDemo(data.mode)
-   ?"CSV до 256 КиБ в UTF-8. В демо-режиме замена действует до перезапуска."
-   :"CSV до 256 КиБ в UTF-8. В режиме sandbox таблица сохраняется локально на диск.");
+  write("import-rule",data.public_demo
+   ?"Публичный демо-стенд: доступна предпроверка любого CSV до 256 КиБ без перезаписи общей таблицы."
+   :isDemo(data.mode)
+    ?"CSV до 256 КиБ в UTF-8. В демо-режиме замена действует до перезапуска."
+    :"CSV до 256 КиБ в UTF-8. В режиме sandbox таблица сохраняется локально на диск.");
   $("chips").replaceChildren();$("samples").hidden=true;
   if(isDemo(data.mode)){const orders=Array.isArray(data.orders)?data.orders.filter(x=>typeof x==="string"):[];for(const e of examples)if(e[0]==="DEMO-999"?!orders.includes(e[0]):orders.includes(e[0]))sample(...e);for(const order of orders.filter(x=>x==="DEMO-999"||!examples.some(e=>e[0]===x)).slice(0,4))sample(order,order);$("samples").hidden=!$("chips").childElementCount;}
   else {$("order").placeholder="Введите номер заказа из вашего CSV";write("empty-note","Заполните обращение, чтобы проверить операцию через MCP ЮKassa.");}

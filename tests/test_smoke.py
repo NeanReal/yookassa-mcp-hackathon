@@ -12,10 +12,10 @@ ENV_EXAMPLE = str(Path(__file__).resolve().parents[1] / ".env.sandbox.example")
 
 
 class SmokeTests(unittest.TestCase):
-    def test_demo_checks_all_five_fixture_cases(self):
+    def test_demo_checks_all_six_fixture_cases(self):
         with redirect_stdout(StringIO()) as out:
             self.assertEqual(main(["demo"]), 0)
-        self.assertEqual(out.getvalue().count("OK:"), 5)
+        self.assertEqual(out.getvalue().count("OK:"), 6)
 
     def test_sandbox_does_not_accept_model_fallback(self):
         desk = Mock()
