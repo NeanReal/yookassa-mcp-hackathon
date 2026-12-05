@@ -216,6 +216,62 @@ class YooKassaProtocolTests(unittest.TestCase):
             },
         )
 
+    def test_list_payments_filters_window_and_strips_untrusted_fields(self):
+        mcp = MockMCP(
+            lambda *_: structured(
+                {
+                    "items": [
+                        payment(
+                            test=True,
+                            created_at="2026-12-05T11:16:57.244Z",
+                            description="untrusted note",
+                        )
+                    ]
+                }
+            )
+        )
+        with patch("paydesk.yookassa.httpx.AsyncClient", new=mcp.client):
+            rows = self.adapter.list_payments(
+                created_at_gte="2026-12-05T11:00:00.000Z",
+                created_at_lte="2026-12-05T11:30:00.000Z",
+                status="succeeded",
+            )
+        self.assertEqual(rows, [payment(created_at="2026-12-05T11:16:57.244Z")])
+        self.assertEqual(
+            mcp.calls,
+            [
+                (
+                    "get_payments",
+                    {
+                        "created_at_gte": "2026-12-05T11:00:00.000Z",
+                        "created_at_lte": "2026-12-05T11:30:00.000Z",
+                        "limit": 50,
+                        "status": "succeeded",
+                    },
+                )
+            ],
+        )
+
+    def test_batch_reuses_single_mcp_session_and_discovery_across_tools(self):
+        def handler(tool, _args):
+            if tool == "get_payment":
+                return structured(payment(test=True))
+            if tool == "get_refunds":
+                return structured({"items": [refund("R1")]})
+            if tool == "get_receipts":
+                return structured({"items": [receipt("RCPT-1")]})
+            raise AssertionError(tool)
+
+        mcp = MockMCP(handler)
+        with patch("paydesk.yookassa.httpx.AsyncClient", new=mcp.client):
+            with self.adapter.batch():
+                self.adapter.get_payment(PID)
+                self.adapter.list_refunds(PID)
+                self.adapter.list_receipts(payment_id=PID)
+        self.assertEqual(mcp.methods.count("initialize"), 1)
+        self.assertEqual(mcp.methods.count("tools/list"), 1)
+        self.assertEqual(mcp.methods.count("tools/call"), 3)
+
     def test_optional_proxy_rejects_invalid_scheme(self):
         with self.assertRaises(MCPError):
             YooKassaMCP(DEFAULT_MCP_URL, SECRET, proxy="file:///not-an-http-proxy")
