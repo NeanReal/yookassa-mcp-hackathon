@@ -992,6 +992,8 @@ class Desk:
         if refund_summary:
             conclusion_parts.append(refund_summary)
             facts_for_llm.append(refund_summary)
+            if refund_step_note:
+                step_parts.append(refund_step_note)
         if receipt_summary:
             conclusion_parts.append(receipt_summary)
             facts_for_llm.append(receipt_summary)
@@ -1006,7 +1008,8 @@ class Desk:
             tail = "Мы видим в системе ещё одну операцию на эту сумму и проверим её привязку к вашему заказу."
         else:
             tail = "Статус заказа при необходимости проверим отдельно."
-        template = greeting + statement + " " + tail + (f" {receipt_summary}" if receipt_summary else "")
+        extras = " ".join(part for part in (refund_summary, receipt_summary) if part)
+        template = greeting + statement + " " + tail + (f" {extras}" if extras else "")
         draft, draft_src = self._finalize_draft(
             llm_state=result["llm"],
             tone=tone,

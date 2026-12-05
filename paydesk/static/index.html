@@ -4,229 +4,982 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>Платёжный разбор — Копайлот поддержки</title>
+<meta name="description" content="Рабочее место сотрудника поддержки для сверки заказов, платежей, возвратов и чеков 54-ФЗ через MCP ЮKassa.">
+<title>Платёжный разбор</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111111' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='2' width='20' height='20' rx='5' fill='%23F7F6F3' stroke='%23111111'/%3E%3Cpath d='M7 8h10M7 12h6M7 16h4'/%3E%3Ccircle cx='15.5' cy='15' r='2.3'/%3E%3Cpath d='m17.3 16.8 1.7 1.7'/%3E%3C/svg%3E">
 <style>
-:root{color-scheme:light;--text:#172c29;--muted:#4e625d;--line:#dce7e1;--bg:#edf3ef;--green:#116e51;--mint:#dff4e7;--nav:#102d27;--warn-bg:#fff8e8;--warn-line:#edd49c;--warn-text:#6b4b0a;--info-bg:#eff5fa;--info-line:#cadeef;--info-text:#1f4868;--radius:20px;--white:#fff}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.53 system-ui,-apple-system,"Segoe UI",sans-serif}button,input,textarea{font:inherit}button{cursor:pointer}button:disabled{cursor:default;opacity:.65}button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid #259b73;outline-offset:3px}h1,h2,p{margin:0}header{background:var(--nav);color:#fff}.wrap{max-width:1240px;margin:auto;padding-inline:30px}
-.bar{min-height:74px;display:flex;align-items:center;justify-content:space-between;gap:14px}.brand{display:flex;gap:13px;align-items:center;font-size:17px;font-weight:800;letter-spacing:-.02em}.logo{width:37px;height:37px;display:grid;place-items:center;border-radius:11px;background:#a6eac5;color:#103d2e}.logo svg{width:23px}.store{font-size:13px;color:#dcf4e8;font-weight:650;max-width:52%;text-align:right;overflow-wrap:anywhere}
-main{padding-block:26px 40px}.hero{background:#193b32;color:#fff;border-radius:26px;min-height:180px;padding:29px 36px;display:grid;grid-template-columns:1.5fr .7fr;align-items:center;gap:24px;position:relative;overflow:hidden}.hero::after{content:"";position:absolute;right:-110px;top:-99px;width:440px;height:440px;border:1px solid #3b6054;border-radius:50%;box-shadow:0 0 0 29px #24473d,0 0 0 30px #3b6054,0 0 0 60px #24473d,0 0 0 61px #3b6054;pointer-events:none;opacity:.45}.hero>div{z-index:1}.eyebrow{text-transform:uppercase;letter-spacing:.13em;font-weight:750;font-size:11px;color:#a8e7c7}.hero h1{font-size:clamp(27px,3.8vw,44px);line-height:1.08;letter-spacing:-.045em;margin:8px 0 10px}.hero p{color:#d9eae2;max-width:560px}.badgebox{display:grid;justify-items:start;gap:8px;align-content:center;justify-self:end;min-width:230px}.hero-badge{display:flex;gap:8px;align-items:center;background:#284e42;border:1px solid #507265;border-radius:8px;color:#f0fff6;padding:6px 11px;font-size:12px;font-weight:650}.hero-badge::before{content:"";background:#96e9bd;border-radius:50%;width:7px;height:7px;flex:none}
-.grid{display:grid;grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);gap:18px;margin-top:18px;align-items:start}.card{background:var(--white);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 8px 22px #1a38290a}.pad{padding:24px}.cardhead{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-bottom:18px}.cardhead-left{display:flex;gap:12px;align-items:flex-start}.number{display:grid;place-items:center;flex:none;width:29px;height:29px;background:var(--mint);color:#125d46;font-size:12px;font-weight:800;border-radius:8px}.card h2{font-size:21px;line-height:1.25;letter-spacing:-.025em}.sub{color:var(--muted);font-size:13px;margin-top:3px}.field{display:grid;gap:5px;margin-bottom:15px}label{font-weight:750;font-size:13px}input,textarea{color:var(--text);background:#f8fbf9;border:1px solid #cbd9d1;border-radius:10px;padding:10px 12px;width:100%;min-width:0}textarea{resize:vertical;min-height:102px}input::placeholder,textarea::placeholder{color:#60736c}.btn{border:1px solid transparent;border-radius:9px;padding:9px 13px;font-weight:750}.primary{background:#126b4f;color:white;display:inline-flex;gap:8px;align-items:center;justify-content:center;min-height:44px;width:100%}.primary:hover:not(:disabled){background:#09583f}.secondary{background:#fff;border-color:#cddad2;color:#1c533f}.secondary:hover:not(:disabled){background:#eff8f2}.samples{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}.samples>p{font-size:12px;font-weight:750;color:#3e5650;margin-bottom:8px}.chips{display:flex;gap:7px;flex-wrap:wrap}.chip{padding:5px 9px;font-size:12px;border:1px solid var(--line);border-radius:7px;font-weight:700;background:#f4f8f5;color:#215342}.chip:hover{background:#e5f4e9}.note{margin-top:13px;font-size:12px;color:var(--muted)}.error{margin:12px 0 0;padding:9px 12px;border-radius:8px;background:#fff0eb;color:#822e23;border:1px solid #edcec1;font-weight:650}.empty{margin-top:10px;border:1px dashed #c9dbd1;border-radius:14px;min-height:260px;background:#f7faf8;display:grid;place-content:center;justify-items:center;text-align:center;padding:25px;gap:8px;color:var(--muted)}.empty strong{font-size:17px;color:var(--text)}.empty svg{width:40px;height:40px;stroke:#1d6b51;margin-bottom:5px}
-.verdict-pill{font-size:11px;font-weight:800;padding:4px 9px;border-radius:999px;border:1px solid #cce4d4;background:#e8f6ed;color:#145a40;white-space:nowrap}.verdict-mismatch{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn-text)}.verdict-incomplete{background:var(--info-bg);border-color:var(--info-line);color:var(--info-text)}
-.summary{background:#e9f6ec;border:1px solid #d5e9d9;border-radius:12px;padding:13px 15px;overflow-wrap:anywhere}.summary.mismatch{background:var(--warn-bg);border-color:var(--warn-line)}.summary.incomplete{background:var(--info-bg);border-color:var(--info-line)}.kicker{color:#3d5d50;font-weight:800;font-size:11px;text-transform:uppercase;letter-spacing:.08em;margin-bottom:3px}.summary #conclusion{font-weight:690;font-size:15px}
-.facts{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:11px}.fact{min-width:0;border:1px solid var(--line);border-radius:11px;padding:10px 12px;background:#fcfefd}.fact strong{display:block;overflow-wrap:anywhere;font-size:14px}.fact span{font-size:12px;color:var(--muted);display:block;margin-top:2px;overflow-wrap:anywhere}
-.sources-wrap{margin-top:13px;padding-top:11px;border-top:1px solid var(--line)}.timeline{list-style:none;padding:0;margin:6px 0 0;display:flex;flex-wrap:wrap;gap:6px}.timeline li{display:inline-flex;align-items:center;gap:6px;color:#274a3e;font-size:12px;font-weight:650;background:#f2f8f4;border:1px solid #d6e6dc;border-radius:7px;padding:4px 8px}.timeline li::before{content:"";height:6px;width:6px;background:#258462;border-radius:50%;flex:none}
-.outputs{display:grid;gap:10px;margin-top:13px}.draft{border:1px solid var(--line);border-radius:11px;padding:13px 14px;background:#f9fbfa}.draft-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap}.draft-head-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.draft-tag{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;background:#e8f3ec;color:#1f5844}.draft-head button{font-size:12px;padding:4px 9px}.draft p,.next p:last-child{white-space:pre-wrap;overflow-wrap:anywhere}.next{padding:10px 13px;border-left:3px solid #47a77d;background:#f4f8f5;border-radius:2px 9px 9px 2px}.copy-msg{font-size:12px;color:#135f45;min-height:1em;margin-top:4px}.copy-msg:empty{display:none}
-.import-panel{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}.import-panel summary{cursor:pointer;font-size:13px;font-weight:750;color:#215342}.import-panel summary:focus-visible{outline:2px solid #259b73;outline-offset:3px}.import-panel .sub{margin:8px 0}.import-panel input[type=file]{font-size:12px;background:#fff}.import-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}.import-row .btn{font-size:12px}.import-links{display:flex;gap:10px;flex-wrap:wrap;margin-top:7px}.import-links a{color:var(--green);font-weight:730;font-size:12px;overflow-wrap:anywhere}.import-feedback{margin-top:6px;min-height:1em;font-size:12px;color:#3e5650}.import-error{color:#822e23}.foot{display:flex;gap:8px;align-items:flex-start;margin-top:15px;color:var(--muted);font-size:12px}.foot>span:first-child{color:#176748}[hidden]{display:none!important}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-@media(max-width:860px){.hero{grid-template-columns:1fr;gap:16px;padding:25px}.badgebox{justify-self:start;display:flex;flex-wrap:wrap}.grid{grid-template-columns:1fr}.empty{min-height:180px}}@media(max-width:520px){.wrap{padding-inline:14px}.bar{min-height:61px}.hero{padding:20px;border-radius:18px}.hero p,.hero-badge{font-size:12px}.pad{padding:17px}.facts{grid-template-columns:1fr}main{padding-block:16px 27px}.chip{padding:5px 7px}.card h2{font-size:20px}}
+:root{
+ color-scheme:light;
+ --canvas:#F4F3EF;
+ --sidebar:#F7F6F3;
+ --surface:#FFFFFF;
+ --subtle:#FBFBFA;
+ --line:#EAEAEA;
+ --line-warm:#E5E3DD;
+ --text:#111111;
+ --body:#2F3437;
+ --muted:#787774;
+ --ok-bg:#EDF3EC;--ok-fg:#346538;--ok-bd:#DCE8DA;
+ --warn-bg:#FBF3DB;--warn-fg:#956400;--warn-bd:#EFE1B6;
+ --err-bg:#FDEBEC;--err-fg:#9F2F2D;--err-bd:#F5D0D2;
+ --info-bg:#E1F3FE;--info-fg:#1F6C9F;--info-bd:#C6E4F7;
+ --neutral-bg:#F3F2EE;--neutral-fg:#5C5B57;--neutral-bd:#E5E3DD;
+ --font-editorial:"Newsreader","Iowan Old Style","Palatino Linotype",Georgia,serif;
+ --font-ui:"SF Pro Display","Geist Sans","Helvetica Neue","Segoe UI",sans-serif;
+ --font-num:"Geist Mono","SF Mono","JetBrains Mono","Cascadia Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+ margin:0;
+ background:var(--canvas);
+ color:var(--text);
+ font:14px/1.55 var(--font-ui);
+ -webkit-font-smoothing:antialiased;
+ display:flex;
+ flex-direction:column;
+ min-height:100dvh;
+}
+h1,h2,h3,p,ul{margin:0;padding:0}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:none}
+button:disabled{cursor:default;opacity:.52}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
+ outline:2px solid var(--text);
+ outline-offset:2px;
+}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip-link{
+ position:absolute;left:-9999px;top:8px;z-index:50;
+ background:var(--text);color:#fff;padding:6px 12px;border-radius:6px;font-size:12px;text-decoration:none;
+}
+.skip-link:focus{left:12px}
+
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.editorial{font-family:var(--font-editorial);letter-spacing:-.025em}
+
+/* Header */
+.topbar{
+ background:var(--surface);
+ border-bottom:1px solid var(--line);
+ min-height:54px;
+ display:flex;
+ align-items:center;
+}
+.topbar-inner{
+ width:100%;
+ max-width:1280px;
+ margin:0 auto;
+ padding:8px 24px;
+ display:flex;
+ flex-wrap:wrap;
+ align-items:center;
+ justify-content:space-between;
+ gap:12px;
+}
+.brand-group{display:flex;align-items:center;gap:10px;min-width:0}
+.brand-mark{
+ width:28px;height:28px;border-radius:6px;
+ background:var(--text);color:#fff;
+ display:grid;place-items:center;flex:none;
+}
+.brand-mark svg{width:15px;height:15px}
+.brand-title{font-size:20px;font-weight:600;line-height:1.1;white-space:nowrap}
+.brand-sep{color:#D8D6D0;user-select:none}
+.store-name{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:340px}
+
+.status-group{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.pill{
+ display:inline-flex;align-items:center;gap:6px;
+ font-size:11px;font-weight:600;line-height:1.2;
+ padding:4px 10px;border-radius:999px;
+ border:1px solid var(--neutral-bd);
+ background:var(--neutral-bg);color:var(--neutral-fg);
+ letter-spacing:.03em;
+}
+.pill-dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.pill.ok{background:var(--ok-bg);color:var(--ok-fg);border-color:var(--ok-bd)}
+.pill.warn{background:var(--warn-bg);color:var(--warn-fg);border-color:var(--warn-bd)}
+.pill.err{background:var(--err-bg);color:var(--err-fg);border-color:var(--err-bd)}
+.pill.info{background:var(--info-bg);color:var(--info-fg);border-color:var(--info-bd)}
+.pill-caps{text-transform:uppercase;letter-spacing:.05em;font-size:10.5px}
+
+.csv-toggle{
+ display:inline-flex;align-items:center;gap:6px;
+ font-size:12px;font-weight:500;color:var(--body);
+ padding:5px 10px;border-radius:6px;
+ border:1px solid var(--line);background:var(--surface);
+ transition:background-color .16s ease,transform .16s cubic-bezier(.16,1,.3,1);
+}
+.csv-toggle:hover{background:var(--sidebar)}
+.csv-toggle:active{transform:scale(.985)}
+.csv-sign{color:var(--muted);font-family:var(--font-num)}
+
+/* Collapsible CSV Drawer */
+.csv-drawer{
+ background:var(--surface);
+ border-bottom:1px solid var(--line);
+ animation:fadeSlide .22s cubic-bezier(.16,1,.3,1) both;
+}
+.csv-drawer-inner{
+ max-width:1280px;margin:0 auto;padding:14px 24px;
+ display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;
+}
+.csv-meta strong{display:block;font-size:13px;font-weight:600;color:var(--text)}
+.csv-meta span{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.csv-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.file-label{
+ display:inline-flex;align-items:center;gap:6px;
+ font-size:12px;font-weight:500;color:var(--body);
+ padding:6px 11px;border-radius:6px;
+ border:1px solid var(--line-warm);background:var(--sidebar);cursor:pointer;
+ transition:background-color .16s ease;
+}
+.file-label:hover{background:#EFECE6}
+.file-input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.csv-sep{color:var(--line);user-select:none}
+.csv-link{font-size:12px;color:var(--body);text-decoration:underline;text-underline-offset:3px}
+.csv-link.muted{color:var(--muted)}
+.csv-link:hover{color:var(--text)}
+.csv-feedback{width:100%;font-size:12px;color:var(--ok-fg);margin-top:2px}
+.csv-feedback.is-error{color:var(--err-fg)}
+.csv-feedback:empty{display:none}
+
+/* Main Ledger Shell */
+.workspace-wrap{
+ flex:1;
+ width:100%;
+ max-width:1280px;
+ margin:0 auto;
+ padding:18px 24px;
+ display:flex;
+ flex-direction:column;
+}
+.ledger-shell{
+ flex:1;
+ background:var(--surface);
+ border:1px solid var(--line);
+ border-radius:10px;
+ overflow:hidden;
+ display:grid;
+ grid-template-columns:minmax(310px,380px) minmax(0,1fr);
+}
+
+/* Left Sidebar Pane */
+.pane-left{
+ background:var(--sidebar);
+ border-right:1px solid var(--line);
+ padding:22px 24px;
+ display:flex;
+ flex-direction:column;
+ justify-content:space-between;
+ gap:18px;
+}
+.pane-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:16px}
+.pane-head h2{font-size:21px;font-weight:500;line-height:1.15;color:var(--text)}
+.pane-tag{font-size:11px;color:var(--muted)}
+
+.form-stack{display:grid;gap:14px}
+.field{display:grid;gap:5px}
+.field-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+label{font-size:12px;font-weight:500;color:var(--body)}
+.shortcut-hint{font-size:11px;color:var(--muted);display:inline-flex;align-items:center;gap:3px}
+kbd{
+ font-family:var(--font-num);font-size:10.5px;line-height:1.3;
+ padding:1px 5px;border-radius:4px;
+ border:1px solid var(--line-warm);background:var(--surface);color:#55534E;
+}
+input[type="text"],input:not([type]),textarea{
+ width:100%;min-width:0;
+ background:var(--surface);
+ border:1px solid var(--line-warm);
+ border-radius:6px;
+ padding:8px 11px;
+ font-size:13.5px;line-height:1.5;color:var(--text);
+ transition:border-color .15s ease,background-color .15s ease;
+}
+input::placeholder,textarea::placeholder{color:#9A9893}
+input:focus,textarea:focus{border-color:var(--text);outline:none}
+#question{resize:vertical;min-height:92px;max-height:220px}
+
+.btn-row{display:flex;gap:8px;padding-top:2px}
+.btn{
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;
+ height:38px;padding:0 14px;border-radius:6px;
+ font-size:13px;font-weight:500;
+ transition:background-color .16s ease,border-color .16s ease,color .16s ease,transform .16s cubic-bezier(.16,1,.3,1);
+}
+.btn:active:not(:disabled){transform:scale(.985)}
+.btn-primary{flex:1;background:var(--text);color:#fff}
+.btn-primary:hover:not(:disabled){background:#2B2B29}
+.btn-ghost{
+ background:var(--surface);border:1px solid var(--line-warm);
+ color:var(--muted);font-size:12.5px;padding:0 12px;
+}
+.btn-ghost:hover:not(:disabled){background:#EFECE6;color:var(--text)}
+.btn-sm{height:30px;padding:0 11px;font-size:12px}
+.btn-link{font-size:11.5px;color:var(--muted);padding:3px 6px;border-radius:4px}
+.btn-link:hover{color:var(--text);background:var(--sidebar)}
+
+.inline-error{
+ margin-top:2px;padding:8px 10px;border-radius:6px;
+ background:var(--err-bg);border:1px solid var(--err-bd);color:var(--err-fg);
+ font-size:12.5px;line-height:1.4;
+}
+
+.samples-block{margin-top:16px;padding-top:14px;border-top:1px solid var(--line-warm)}
+.samples-title{font-size:11px;color:var(--muted);margin-bottom:7px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{
+ font-size:11.5px;color:var(--body);
+ padding:3px 8px;border-radius:5px;
+ background:var(--surface);border:1px solid var(--line-warm);
+ transition:background-color .14s ease,border-color .14s ease;
+}
+.chip:hover{background:#EFECE6;border-color:#D5D2CA}
+
+.privacy-foot{
+ padding-top:12px;border-top:1px solid var(--line-warm);
+ font-size:11.5px;line-height:1.45;color:var(--muted);
+}
+
+/* Right Ledger Sheet */
+.pane-right{
+ background:var(--surface);
+ padding:22px 28px;
+ display:flex;
+ flex-direction:column;
+ justify-content:space-between;
+ min-width:0;
+}
+
+/* Empty & Skeleton States */
+.empty-state{
+ flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+ text-align:center;padding:44px 24px;color:var(--muted);
+}
+.empty-icon{width:28px;height:28px;stroke:var(--muted);margin-bottom:12px}
+.empty-state strong{font-size:14.5px;font-weight:500;color:var(--body)}
+.empty-state p{font-size:12.5px;max-width:360px;margin-top:5px;line-height:1.5}
+
+.skeleton-wrap{padding:4px 0;display:grid;gap:18px}
+.skel-line{
+ height:14px;border-radius:4px;
+ background:linear-gradient(90deg,#F3F2EE 25%,#EAE8E2 50%,#F3F2EE 75%);
+ background-size:200% 100%;
+ animation:shimmer 1.3s infinite linear;
+}
+.skel-title{height:22px;width:68%}
+.skel-row{height:38px;border-radius:6px}
+.skel-box{height:84px;border-radius:6px}
+@keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+@keyframes fadeSlide{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+.result-view{
+ flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:18px;
+ animation:fadeSlide .26s cubic-bezier(.16,1,.3,1) both;
+}
+
+/* Verdict Header */
+.verdict-head{
+ display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px;
+ padding-bottom:15px;border-bottom:1px solid var(--line);
+}
+.verdict-meta{display:flex;align-items:center;gap:7px;margin-bottom:5px}
+.verdict-order{font-size:12.5px;font-weight:600;color:var(--text)}
+.verdict-kicker{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:500}
+.verdict-headline{
+ font-size:20px;line-height:1.3;font-weight:500;color:var(--text);
+ max-width:64ch;text-wrap:pretty;
+}
+
+/* Horizontal Ledger Rows (Zero Nested Cards) */
+.ledger-table{border-bottom:1px solid var(--line)}
+.ledger-row{
+ display:grid;
+ grid-template-columns:minmax(140px,1.1fr) minmax(140px,1.2fr) minmax(110px,1fr);
+ align-items:center;
+ gap:12px;
+ padding:10px 0;
+ border-bottom:1px solid var(--line);
+ font-size:13.5px;
+}
+.ledger-row:last-child{border-bottom:none}
+.ledger-label{color:var(--muted)}
+.ledger-value{text-align:right;color:var(--body);font-weight:500;overflow-wrap:anywhere}
+.ledger-value.strong{color:var(--text);font-weight:600}
+.ledger-value.sub{font-size:12.5px;color:var(--muted);font-weight:400}
+.quiet-note{margin-top:8px;font-size:11.5px;color:var(--muted)}
+
+/* Operator Action Checklist */
+.steps-section{margin-top:16px}
+.section-label{
+ font-size:11px;font-weight:600;text-transform:uppercase;
+ letter-spacing:.06em;color:var(--muted);margin-bottom:7px;
+}
+.steps-list{list-style:none;display:grid;gap:5px;font-size:13px;color:var(--body);line-height:1.48}
+.steps-list li{display:flex;align-items:flex-start;gap:8px}
+.steps-arrow{font-family:var(--font-num);color:var(--muted);user-select:none;flex:none}
+
+/* Editable Customer Draft */
+.draft-section{padding-top:15px;border-top:1px solid var(--line)}
+.draft-bar{
+ display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
+ gap:8px;margin-bottom:7px;
+}
+.draft-bar-left{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.draft-bar-right{display:flex;align-items:center;gap:6px}
+.draft-editor{
+ width:100%;min-height:84px;max-height:200px;resize:vertical;
+ background:var(--sidebar);border:1px solid var(--line);border-radius:6px;
+ padding:11px 13px;font-size:13.5px;line-height:1.55;color:var(--text);
+}
+.draft-editor:focus{background:var(--surface);border-color:var(--text)}
+.copy-status{font-size:11.5px;color:var(--ok-fg);min-height:1.1em;margin-top:4px}
+.copy-status:empty{display:none}
+
+/* Footer */
+.bottombar{
+ background:var(--surface);
+ border-top:1px solid var(--line);
+ font-size:11.5px;color:var(--muted);
+}
+.bottombar-inner{
+ max-width:1280px;margin:0 auto;padding:9px 24px;
+ display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;
+}
+.sources-inline{color:var(--body)}
+
+@media(max-width:900px){
+ .ledger-shell{grid-template-columns:1fr}
+ .pane-left{border-right:none;border-bottom:1px solid var(--line)}
+ .store-name{max-width:200px}
+}
+@media(max-width:560px){
+ .topbar-inner,.workspace-wrap,.bottombar-inner,.csv-drawer-inner{padding-inline:14px}
+ .pane-left,.pane-right{padding:18px 16px}
+ .ledger-row{grid-template-columns:1fr auto;row-gap:4px}
+ .ledger-value{grid-column:1 / -1;text-align:left}
+}
 </style>
 </head>
 <body>
-<header><div class="wrap bar"><div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11a2 2 0 0 1 2 2v3M5 4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6M3 9h15m-11 5h4"/><circle cx="16" cy="15" r="3.5"/><path d="m18.7 17.7 2.3 2.3"/></svg></span>Платёжный разбор</div><div class="store" id="store">Загрузка магазина…</div></div></header>
-<main class="wrap">
-<section class="hero" aria-labelledby="heading"><div><p class="eyebrow">Рабочее место поддержки · Трек «Интегратор»</p><h1 id="heading">Сверка заказа и оплаты без ручного поиска</h1><p>Введите номер заказа и вопрос покупателя. Агент проверит платёж, счёт, возвраты и чеки 54-ФЗ через MCP ЮKassa, выявит расхождения и подготовит точный черновик ответа.</p></div><div class="badgebox" aria-label="Режим работы"><span class="hero-badge" id="mode">Проверяем источник данных</span><span class="hero-badge" id="model">Модель: загрузка настроек</span></div></section>
-<div class="grid">
-<section class="card pad" aria-labelledby="case-heading"><div class="cardhead"><div class="cardhead-left"><span class="number" aria-hidden="true">01</span><div><h2 id="case-heading">Обращение покупателя</h2><p class="sub">Номер заказа из CRM и текст вопроса в свободной форме.</p></div></div></div>
-<form id="case-form"><div class="field"><label for="order">Номер заказа</label><input id="order" name="order_id" placeholder="Например, DEMO-1042" maxlength="64" autocomplete="off" required></div><div class="field"><label for="question">Что написал покупатель</label><textarea id="question" name="question" placeholder="Например: деньги списались, а заказ всё ещё не оплачен" maxlength="800" minlength="3" required aria-describedby="privacy"></textarea></div><button class="btn primary" id="analyze" type="submit">Разобрать обращение <span aria-hidden="true">→</span></button><div class="error" id="error" role="alert" hidden></div></form>
-<div class="samples" id="samples" hidden><p id="samples-label">Быстрые демо-сценарии</p><div class="chips" id="chips"></div></div><p class="note" id="privacy">Не вводите номера карт, CVV или пароли — контакты в тексте маскируются автоматически.</p>
-<details class="import-panel" id="import-panel"><summary>Подключить или обновить таблицу заказов (CSV)</summary>
-<p class="sub" id="mapping-count">Проверяем число заказов…</p>
-<p class="sub" id="import-rule">CSV до 256 КиБ в UTF-8. Поддерживается базовый (order_id, payment_id) и расширенный формат со статусом и суммой заказа в CRM.</p>
-<label for="import-file">Выберите CSV-файл выгрузки магазина</label>
-<input id="import-file" type="file" accept=".csv,text/csv" aria-describedby="import-rule">
-<div class="import-row"><button type="button" class="btn secondary" id="import-preview" disabled>Проверить CSV</button><button type="button" class="btn secondary" id="import-apply" hidden>Заменить таблицу</button></div>
-<div class="import-links"><a href="/api/orders/template" download>Базовый шаблон CSV</a><a href="/api/orders/template?extended=true" download>Расширенный шаблон (CRM + счёт)</a></div>
-<p class="import-feedback" id="import-feedback" role="status" aria-live="polite"></p>
-</details></section>
-<section class="card pad" aria-labelledby="results-heading" id="results"><div class="cardhead"><div class="cardhead-left"><span class="number" aria-hidden="true">02</span><div><h2 id="results-heading">Результат сверки</h2><p class="sub" id="result-meta">Статус операции, проверенные источники и черновик ответа.</p></div></div><span class="verdict-pill" id="verdict-pill" hidden></span></div>
-<div class="empty" id="empty"><svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="27" height="32" rx="4"></rect><path d="M13 16h14M13 23h7"></path><circle cx="31" cy="31" r="7" fill="#f7faf8"></circle><path d="m36 36 6 6"></path></svg><strong id="empty-title">Пока нет результата</strong><span id="empty-note">Заполните обращение или выберите один из сценариев слева.</span></div>
-<div id="result" hidden><div class="summary" id="summary-box"><p class="kicker">Итог диагностики</p><p id="conclusion"></p></div>
-<div class="facts">
-<div class="fact"><p class="kicker">Заказ в магазине</p><strong id="order-state"></strong><span id="order-amount"></span></div>
-<div class="fact"><p class="kicker" id="op-kicker">Платёж в ЮKassa</p><strong id="payment-state"></strong><span id="payment-amount"></span></div>
-<div class="fact"><p class="kicker">Возвраты</p><strong id="refund-count"></strong><span id="refund-info"></span></div>
-<div class="fact"><p class="kicker">Чек 54-ФЗ</p><strong id="receipt-state"></strong><span id="receipt-info"></span></div>
-</div>
-<div class="sources-wrap" id="sources-wrap"><p class="kicker" id="sources-label">Цепочка проверенных источников</p><ul class="timeline" id="sources" aria-labelledby="sources-label"></ul></div>
-<div class="outputs"><div class="next"><p class="kicker">Следующий шаг для сотрудника</p><p id="next"></p></div><div class="draft"><div class="draft-head"><div class="draft-head-left"><p class="kicker">Черновик ответа покупателю</p><span class="draft-tag" id="draft-tag"></span></div><button class="btn secondary" id="copy" type="button">Копировать</button></div><p id="draft"></p><p class="copy-msg" id="copy-msg" role="status"></p></div></div></div>
-<div class="sr" role="status" id="announce"></div>
+<a class="skip-link" href="#order">Перейти к форме проверки</a>
+
+<header class="topbar">
+ <div class="topbar-inner">
+  <div class="brand-group">
+   <span class="brand-mark" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="17" cy="16" r="3"/><path d="m19.5 18.5 2 2"/></svg>
+   </span>
+   <h1 class="brand-title editorial">Платёжный разбор</h1>
+   <span class="brand-sep" aria-hidden="true">/</span>
+   <span class="store-name" id="store">Загрузка магазина…</span>
+  </div>
+  <div class="status-group" aria-label="Контур подключения">
+   <span class="pill pill-caps num" id="mode-pill"><span class="pill-dot"></span><span id="mode">Проверка…</span></span>
+   <span class="pill num" id="model">Модель…</span>
+   <button type="button" class="csv-toggle" id="csv-toggle" aria-expanded="false" aria-controls="csv-drawer">
+    <span>База CSV: <span class="num" id="order-count-badge">—</span></span>
+    <span class="csv-sign" id="csv-sign">+</span>
+   </button>
+  </div>
+ </div>
+</header>
+
+<section class="csv-drawer" id="csv-drawer" hidden aria-label="Импорт таблицы заказов">
+ <div class="csv-drawer-inner">
+  <div class="csv-meta">
+   <strong>Таблица соответствий заказов (CSV)</strong>
+   <span id="import-rule">UTF-8 до 256 КиБ. Замена выполняется только после двухшаговой предпроверки файла.</span>
+  </div>
+  <div class="csv-controls">
+   <label class="file-label" for="import-file">
+    <span id="file-chosen">Выбрать CSV…</span>
+   </label>
+   <input class="file-input" id="import-file" type="file" accept=".csv,text/csv">
+   <button type="button" class="btn btn-ghost btn-sm" id="import-preview" disabled>Проверить CSV</button>
+   <button type="button" class="btn btn-primary btn-sm" id="import-apply" hidden>Заменить таблицу</button>
+   <span class="csv-sep" aria-hidden="true">|</span>
+   <a class="csv-link" href="/api/orders/template" download>Базовый шаблон</a>
+   <a class="csv-link muted" href="/api/orders/template?extended=true" download>Расширенный (CRM)</a>
+  </div>
+  <p class="csv-feedback" id="import-feedback" role="status" aria-live="polite"></p>
+ </div>
 </section>
-</div>
-<p class="foot"><span aria-hidden="true">●</span><span>Строго Read-Only: агент не списывает средства, не оформляет возвраты и не отправляет сообщения без проверки человеком.</span></p>
+
+<main class="workspace-wrap">
+ <div class="ledger-shell">
+  <aside class="pane-left" aria-labelledby="case-heading">
+   <div>
+    <div class="pane-head">
+     <h2 class="editorial" id="case-heading">Обращение покупателя</h2>
+     <span class="pane-tag num">Read-only</span>
+    </div>
+    <form class="form-stack" id="case-form" novalidate>
+     <div class="field">
+      <label for="order">Номер заказа</label>
+      <input class="num" id="order" name="order_id" type="text" placeholder="Например, DEMO-1042" maxlength="64" autocomplete="off" required>
+     </div>
+     <div class="field">
+      <div class="field-top">
+       <label for="question">Текст вопроса</label>
+       <span class="shortcut-hint" aria-hidden="true"><kbd>Ctrl</kbd>+<kbd>↵</kbd></span>
+      </div>
+      <textarea id="question" name="question" placeholder="Опишите вопрос покупателя обычным языком…" maxlength="800" minlength="3" required aria-describedby="privacy"></textarea>
+     </div>
+     <div class="btn-row">
+      <button class="btn btn-primary" id="analyze" type="submit">Выполнить сверку</button>
+      <button class="btn btn-ghost" id="reset-form" type="button">Сбросить</button>
+     </div>
+     <div class="inline-error" id="error" role="alert" hidden></div>
+    </form>
+
+    <div class="samples-block" id="samples" hidden>
+     <p class="samples-title">Быстрые сценарии</p>
+     <div class="chips" id="chips"></div>
+    </div>
+   </div>
+
+   <p class="privacy-foot" id="privacy">
+    Контакты и номера банковских карт автоматически маскируются до отправки в языковую модель.
+   </p>
+  </aside>
+
+  <section class="pane-right" id="results" aria-labelledby="results-heading">
+   <h2 class="sr" id="results-heading">Результат сверки операции</h2>
+
+   <div class="empty-state" id="empty">
+    <svg class="empty-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+     <rect x="4" y="3" width="16" height="18" rx="2"></rect>
+     <line x1="8" y1="8" x2="16" y2="8"></line>
+     <line x1="8" y1="12" x2="13" y2="12"></line>
+    </svg>
+    <strong id="empty-title">Готово к проверке обращения</strong>
+    <p id="empty-note">Введите номер заказа и текст вопроса слева, чтобы сверить данные магазина и операции в ЮKassa.</p>
+   </div>
+
+   <div class="skeleton-wrap" id="skeleton" hidden aria-hidden="true">
+    <div class="skel-line skel-title"></div>
+    <div class="skel-line skel-row"></div>
+    <div class="skel-line skel-row"></div>
+    <div class="skel-line skel-box"></div>
+   </div>
+
+   <div class="result-view" id="result" hidden>
+    <div>
+     <div class="verdict-head">
+      <div>
+       <div class="verdict-meta">
+        <span class="verdict-order num" id="res-order"></span>
+        <span aria-hidden="true">·</span>
+        <span class="verdict-kicker" id="res-intent">Акт сверки операции</span>
+       </div>
+       <h3 class="verdict-headline editorial" id="conclusion"></h3>
+      </div>
+      <span class="pill pill-caps num" id="verdict-pill"></span>
+     </div>
+
+     <div class="ledger-table" id="ledger-rows" role="list" aria-label="Сверка по контурам"></div>
+     <p class="quiet-note" id="quiet-note" hidden></p>
+
+     <div class="steps-section">
+      <p class="section-label">Следующий шаг сотрудника</p>
+      <ul class="steps-list" id="steps-list"></ul>
+     </div>
+    </div>
+
+    <div class="draft-section">
+     <div class="draft-bar">
+      <div class="draft-bar-left">
+       <label class="section-label" for="draft" style="margin:0">Черновик ответа покупателю</label>
+       <span class="pill ok" id="draft-tag"></span>
+      </div>
+      <div class="draft-bar-right">
+       <button type="button" class="btn-link" id="reset-draft" hidden>Сбросить правки</button>
+       <button type="button" class="btn btn-primary btn-sm" id="copy">Копировать</button>
+      </div>
+     </div>
+     <textarea class="draft-editor" id="draft" rows="3" spellcheck="true"></textarea>
+     <p class="copy-status" id="copy-msg" role="status"></p>
+    </div>
+   </div>
+
+   <div class="sr" role="status" aria-live="polite" id="announce"></div>
+  </section>
+ </div>
 </main>
+
+<footer class="bottombar">
+ <div class="bottombar-inner">
+  <span>Проверенные источники: <span class="num sources-inline" id="sources-line">ожидание запроса</span></span>
+  <span>Строго Read-Only · сервис не списывает средства и не создаёт возвраты</span>
+ </div>
+</footer>
+
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
 const examples=[
  ["DEMO-1042","Рассинхрон оплаты","Деньги списались, но магазин пишет, что заказ не оплачен. Платёж прошёл?"],
  ["DEMO-1043","Частичный возврат + чек","Сделали возврат, но пришла только часть суммы. Что вернули по заказу и есть ли чек?"],
- ["DEMO-1044","Холд (ожидает capture)","Деньги заморозили на карте, почему заказ до сих пор висит не оплаченным?"],
+ ["DEMO-1044","Холд Capture","Деньги заморозили на карте, почему заказ до сих пор висит не оплаченным?"],
  ["DEMO-1045","Выставленный счёт","Мне выставили счёт на оплату заказа, проверьте его актуальный статус."],
  ["DEMO-1046","Повторная оплата","Первая попытка оплаты не прошла, я оплатил со второго раза, а заказ отменён!"],
  ["DEMO-999","Заказ не найден","Проверьте оплату, пожалуйста. Какой сейчас статус заказа?"]
 ];
-const states={succeeded:"Успешно",pending:"Ожидает оплаты",waiting_for_capture:"Ожидает подтверждения (холд)",canceled:"Отменён",cancelled:"Отменён",refunded:"Возвращён",failed:"Ошибка"};
-const receiptStates={succeeded:"Зарегистрирован",pending:"В обработке кассы",canceled:"Ошибка регистрации"};
-const intents={payment:"проверка оплаты",refund:"проверка возврата",receipt:"проверка чека 54-ФЗ",duplicate:"возможное повторное списание"};
-const verdicts={
- confirmed:["Факты сходятся",""],
- mismatch:["Расхождение систем","mismatch"],
- incomplete:["Нужна ручная сверка","incomplete"],
- unverified:["Источник недоступен","incomplete"],
- missing_order:["Нет связки в CSV","incomplete"]
+const states={
+ succeeded:["Успешен","ok"],
+ pending:["Ожидает оплаты","warn"],
+ waiting_for_capture:["Холд (ожидает capture)","warn"],
+ canceled:["Отменён","err"],
+ cancelled:["Отменён","err"],
+ refunded:["Возврат оформлен","info"],
+ unpaid:["Не оплачен","warn"],
+ paid:["Оплачен","ok"]
 };
-const draftSources={llm:"Составлен LLM по фактам",verified_fallback:"Проверенный шаблон (защита фактов)",template:"Шаблон по фактам"};
+const receiptStates={
+ succeeded:["Зарегистрирован","ok"],
+ pending:["В обработке кассы","warn"],
+ canceled:["Ошибка регистрации","err"]
+};
+const intents={
+ payment:"Акт сверки оплаты",
+ refund:"Акт сверки возврата",
+ receipt:"Сверка фискального чека 54-ФЗ",
+ duplicate:"Проверка повторного списания"
+};
+const verdicts={
+ confirmed:["Факты сходятся","ok"],
+ mismatch:["Расхождение систем","warn"],
+ incomplete:["Нужна ручная сверка","info"],
+ unverified:["Источник недоступен","err"],
+ missing_order:["Нет связки в CSV","neutral"]
+};
+const draftSources={
+ llm:"LLM по фактам",
+ verified_fallback:"Проверенный шаблон",
+ template:"Шаблон по фактам"
+};
+
+let originalDraft="";
+let pendingCSV=null;
+let importBusy=false;
+const maxCSVBytes=256*1024;
+
 const isDemo=mode=>["demo","fixtures","fixture","mock","sample","offline"].includes(String(mode||"").toLowerCase());
-function modeText(mode){if(isDemo(mode))return "Учебный стенд · без ЮKassa";if(mode)return "ЮKassa · тестовый магазин (MCP)";return "Источник не определён";}
-function modelText(value){if(value===true)return "LLM использована";if(value===false)return "Резервные правила";const v=String(value||"").toLowerCase();if(!v)return "Модель не подтверждена";if(/fallback|disabled|rules|off|unavailable|error|fixture|mock|demo/.test(v))return "Без внешней LLM · демо-правила";if(v==="not_used")return "LLM не вызывалась";if(["openai","configured","llm","used","live","ok","enabled"].includes(v))return "LLM использована";return "Модель: "+String(value);}
-function statusText(status){return status==null?"Статус не указан":states[String(status)]||"Статус: "+String(status);}
-function money(e){if(!e)return "";const a=e.amount&&typeof e.amount==="object"?e.amount.value:e.amount;const c=e.amount&&typeof e.amount==="object"?e.amount.currency:e.currency;if(a==null||a==="")return "";const n=Number(a);if(!Number.isFinite(n))return "";try{return new Intl.NumberFormat("ru-RU",c?{style:"currency",currency:String(c)}:{maximumFractionDigits:2}).format(n);}catch{return new Intl.NumberFormat("ru-RU").format(n)+(c?" "+String(c):"");}}
-function write(id,value){$(id).textContent=value==null?"":String(value);}
-function sample(order,label,question){const b=document.createElement("button");b.className="chip";b.type="button";b.textContent=label;b.title=order;b.addEventListener("click",()=>{$("order").value=order;if(question)$("question").value=question;($("question").value?$("analyze"):$("question")).focus();});$("chips").append(b);}
-async function config(){
+
+function formatMoney(val,cur="RUB"){
+ if(val==null||val==="")return "";
+ const n=Number(val);
+ if(!Number.isFinite(n))return String(val);
  try{
-  const res=await fetch("/api/config",{headers:{Accept:"application/json"}});if(!res.ok)throw Error();
-  const data=await res.json();write("store",data.store_name||"Служба поддержки");write("mode",modeText(data.mode));write("model",data.model?"Модель: "+String(data.model).slice(0,65):"Модель не настроена (демо-правила)");
+  return new Intl.NumberFormat("ru-RU",{style:"currency",currency:String(cur||"RUB"),minimumFractionDigits:2,maximumFractionDigits:2}).format(n);
+ }catch{
+  return new Intl.NumberFormat("ru-RU",{minimumFractionDigits:2,maximumFractionDigits:2}).format(n)+(cur?" "+cur:"");
+ }
+}
+
+function humanizeAmounts(text){
+ if(!text)return "";
+ return String(text).replace(/\b(\d{1,12}(?:\.\d{2}))\s+([A-Z]{3})\b/g,(_,num,cur)=>formatMoney(num,cur));
+}
+
+function write(id,val){$(id).textContent=val==null?"":String(val);}
+
+function makePill(label,tone){
+ const span=document.createElement("span");
+ span.className="pill"+(tone&&tone!=="neutral"?" "+tone:"");
+ const dot=document.createElement("span");
+ dot.className="pill-dot";
+ const txt=document.createElement("span");
+ txt.textContent=label;
+ span.append(dot,txt);
+ return span;
+}
+
+function addLedgerRow(container,label,badgeLabel,badgeTone,rightText,rightClass="strong"){
+ const row=document.createElement("div");
+ row.className="ledger-row";
+ row.setAttribute("role","listitem");
+ const c1=document.createElement("span");
+ c1.className="ledger-label";
+ c1.textContent=label;
+ const c2=document.createElement("span");
+ c2.append(makePill(badgeLabel,badgeTone));
+ const c3=document.createElement("span");
+ c3.className="ledger-value num "+rightClass;
+ c3.textContent=rightText;
+ row.append(c1,c2,c3);
+ container.append(row);
+}
+
+function splitSteps(text){
+ const raw=humanizeAmounts(text||"").trim();
+ if(!raw)return ["Проверьте сведения вручную перед отправкой ответа."];
+ const parts=raw.split(/(?<=[.!?])\s+(?=[А-ЯA-ZЁ])/).map(s=>s.trim()).filter(Boolean);
+ return parts.length?parts:[raw];
+}
+
+function sampleChip(order,label,question){
+ const b=document.createElement("button");
+ b.className="chip";
+ b.type="button";
+ b.textContent=label;
+ b.title=order;
+ b.addEventListener("click",()=>{
+  $("order").value=order;
+  if(question)$("question").value=question;
+  $("error").hidden=true;
+  ($("question").value?$("analyze"):$("question")).focus();
+ });
+ $("chips").append(b);
+}
+
+async function loadConfig(){
+ try{
+  const res=await fetch("/api/config",{headers:{Accept:"application/json"}});
+  if(!res.ok)throw Error();
+  const data=await res.json();
+  write("store",data.store_name||"Служба поддержки");
+  const demo=isDemo(data.mode);
+  const modePill=$("mode-pill");
+  modePill.className="pill pill-caps num "+(demo?"":"ok");
+  write("mode",demo?"Демо-стенд":"MCP · Sandbox");
+  write("model",data.model?String(data.model).slice(0,48):"Демо-правила");
   const count=Number.isSafeInteger(data.order_count)&&data.order_count>=0?data.order_count:null;
-  write("mapping-count",count===null?"Число загруженных заказов неизвестно.":"Заказов в текущей таблице: "+count+".");
+  write("order-count-badge",count===null?"—":String(count));
   write("import-rule",data.public_demo
    ?"Публичный демо-стенд: доступна предпроверка любого CSV до 256 КиБ без перезаписи общей таблицы."
-   :isDemo(data.mode)
-    ?"CSV до 256 КиБ в UTF-8. В демо-режиме замена действует до перезапуска."
-    :"CSV до 256 КиБ в UTF-8. В режиме sandbox таблица сохраняется локально на диск.");
-  $("chips").replaceChildren();$("samples").hidden=true;
-  if(isDemo(data.mode)){const orders=Array.isArray(data.orders)?data.orders.filter(x=>typeof x==="string"):[];for(const e of examples)if(e[0]==="DEMO-999"?!orders.includes(e[0]):orders.includes(e[0]))sample(...e);for(const order of orders.filter(x=>x==="DEMO-999"||!examples.some(e=>e[0]===x)).slice(0,4))sample(order,order);$("samples").hidden=!$("chips").childElementCount;}
-  else {$("order").placeholder="Введите номер заказа из вашего CSV";write("empty-note","Заполните обращение, чтобы проверить операцию через MCP ЮKassa.");}
- }catch{write("store","Служба поддержки");write("mode","Настройки недоступны");write("model","Модель не подтверждена");write("empty-note","Заполните обращение, чтобы проверить платёж.");}
+   :demo
+    ?"UTF-8 до 256 КиБ (активно заказов: "+(count??0)+"). В демо-режиме замена действует до перезапуска."
+    :"UTF-8 до 256 КиБ (активно заказов: "+(count??0)+"). В режиме sandbox таблица атомарно сохраняется на диск.");
+
+  $("chips").replaceChildren();
+  $("samples").hidden=true;
+  if(demo){
+   const orders=Array.isArray(data.orders)?data.orders.filter(x=>typeof x==="string"):[];
+   for(const e of examples){
+    if(e[0]==="DEMO-999"?!orders.includes(e[0]):orders.includes(e[0]))sampleChip(...e);
+   }
+   for(const order of orders.filter(x=>x==="DEMO-999"||!examples.some(e=>e[0]===x)).slice(0,3)){
+    sampleChip(order,order,"");
+   }
+   $("samples").hidden=!$("chips").childElementCount;
+  }else{
+   $("order").placeholder="Номер заказа из CSV (например, TEST-1001)";
+  }
+ }catch{
+  write("store","Служба поддержки");
+  write("mode","Нет связи");
+  write("model","—");
+ }
 }
-function display(data){
+
+function renderResult(data){
  const payment=data.payment&&typeof data.payment==="object"?data.payment:null;
  const invoice=data.invoice&&typeof data.invoice==="object"?data.invoice:null;
  const orderCtx=data.order_context&&typeof data.order_context==="object"?data.order_context:null;
  const refunds=Array.isArray(data.refunds)?data.refunds.filter(e=>e&&typeof e==="object"):[];
  const receipts=Array.isArray(data.receipts)?data.receipts.filter(e=>e&&typeof e==="object"):[];
- const srcList=Array.isArray(data.sources)?data.sources.filter(s=>typeof s==="string"):"";
- const refundsChecked=Array.isArray(srcList)&&srcList.some(s=>s.endsWith(": список возвратов"));
- const receiptsChecked=Array.isArray(srcList)&&srcList.some(s=>s.endsWith(": get_receipts"));
+ const srcList=Array.isArray(data.sources)?data.sources.filter(s=>typeof s==="string"&&s.trim()):[];
+ const refundsChecked=srcList.some(s=>s.endsWith(": список возвратов"));
+ const receiptsChecked=srcList.some(s=>s.endsWith(": get_receipts"));
+ const currency=(payment&&payment.currency)||(invoice&&invoice.currency)||"RUB";
 
- const meta=[data.order_id,data.intent?intents[data.intent]||null:null,data.mode?modeText(data.mode):null,modelText(data.llm)].filter(Boolean);
- write("result-meta",meta.join(" · "));
- write("conclusion",data.conclusion||"Сводка не получена.");
+ write("res-order",data.order_id||"—");
+ write("res-intent",intents[data.intent]||"Акт сверки операции");
+ write("conclusion",humanizeAmounts(data.conclusion)||"Сводка не получена.");
 
  const vInfo=verdicts[data.verdict]||verdicts.confirmed;
- const pill=$("verdict-pill"),sumBox=$("summary-box");
- pill.textContent=vInfo[0];
- pill.className="verdict-pill"+(vInfo[1]?" verdict-"+vInfo[1]:"");
- pill.hidden=false;
- sumBox.className="summary"+(vInfo[1]?" "+vInfo[1]:"");
+ const vPill=$("verdict-pill");
+ vPill.className="pill pill-caps num "+(vInfo[1]!=="neutral"?vInfo[1]:"");
+ vPill.textContent=vInfo[0];
 
+ const rows=$("ledger-rows");
+ rows.replaceChildren();
+
+ /* Row 1: Store CRM mapping */
  if(data.verdict==="missing_order"){
-  write("order-state","Не найден в CSV");write("order-amount","Связка отсутствует");
- }else if(orderCtx&&(orderCtx.status_label||orderCtx.amount)){
-  write("order-state",orderCtx.status_label?("CRM: "+orderCtx.status_label):"Связка найдена");
-  write("order-amount",orderCtx.amount?money({amount:orderCtx.amount,currency:(payment&&payment.currency)||(invoice&&invoice.currency)||"RUB"}):"Сумма в CSV не указана");
+  addLedgerRow(rows,"Учёт магазина (CSV)","Не найден","err","Связка отсутствует","sub");
+ }else if(orderCtx&&(orderCtx.status||orderCtx.amount)){
+  const st=states[orderCtx.status]||[orderCtx.status_label||"Связка найдена","neutral"];
+  const crmAmt=orderCtx.amount?formatMoney(orderCtx.amount,currency):"Сумма не указана в CSV";
+  addLedgerRow(rows,"Учёт магазина (CSV)",st[0],st[1],crmAmt,orderCtx.amount?"":"sub");
  }else{
-  write("order-state","Связка в CSV найдена");write("order-amount","Статус CRM не передан в CSV");
+  addLedgerRow(rows,"Учёт магазина (CSV)","Связка найдена","neutral","Только ID операции","sub");
  }
 
+ /* Row 2: Payment or Invoice in YooKassa */
  if(payment){
-  write("op-kicker","Платёж в ЮKassa");
-  write("payment-state",statusText(payment.status));
-  write("payment-amount",money(payment)||"Сумма подтверждена");
+  const pSt=states[payment.status]||[String(payment.status),"neutral"];
+  addLedgerRow(rows,"Платёж в ЮKassa",pSt[0],pSt[1],formatMoney(payment.amount,payment.currency),"strong");
  }else if(invoice){
-  write("op-kicker","Счёт в ЮKassa");
-  write("payment-state",statusText(invoice.status));
-  write("payment-amount",money(invoice)||"Платёж ещё не создан");
- }else{
-  write("op-kicker","Платёж в ЮKassa");
-  write("payment-state","Не подтверждён");
-  write("payment-amount","Нет подтверждённых данных");
+  const iSt=states[invoice.status]||[String(invoice.status),"neutral"];
+  addLedgerRow(rows,"Счёт в ЮKassa",iSt[0],iSt[1],invoice.amount?formatMoney(invoice.amount,invoice.currency):"Платёж не создан","strong");
+ }else if(data.verdict!=="missing_order"){
+  addLedgerRow(rows,"Платёж в ЮKassa","Не подтверждён","err","Нет данных от шлюза","sub");
  }
 
- write("refund-count",refunds.length?String(refunds.length)+(refunds.length===1?" возврат":" возврата"):refundsChecked?"Не найдены":data.intent==="refund"?"Не подтверждены":"Не запрашивались");
- write("refund-info",refunds.length?refunds.map(e=>[statusText(e.status),money(e)].filter(Boolean).join(" · ")).join("; "):(refundsChecked?"В ЮKassa возвратов по платежу нет":"Проверка по запросу о возврате"));
-
- if(receipts.length){
-  const r0=receipts[receipts.length-1];
-  write("receipt-state",receiptStates[r0.status]||statusText(r0.status));
-  write("receipt-info",receipts.map(r=>(r.type==="refund"?"Возврат":"Приход")+(r.fiscal_document_number?" · ФД №"+r.fiscal_document_number:"")).join("; "));
- }else{
-  write("receipt-state",receiptsChecked?"Не найдены":data.intent==="receipt"?"Не подтверждён":"Не запрашивался");
-  write("receipt-info",receiptsChecked?"Чеки 54-ФЗ по операции отсутствуют":"Проверяется при вопросе о чеке");
+ /* Row 3: Refunds (shown when checked or present) */
+ if(refunds.length||refundsChecked||data.intent==="refund"){
+  if(refunds.length){
+   const paidTotal=payment?Number(payment.amount):NaN;
+   const refundedSum=refunds.filter(r=>r.status==="succeeded").reduce((acc,r)=>acc+Number(r.amount||0),0);
+   const hasPending=refunds.some(r=>r.status==="pending");
+   if(refundedSum>0&&Number.isFinite(paidTotal)){
+    const rem=Math.max(0,paidTotal-refundedSum);
+    const badge=rem>0.004?"Частичный · "+formatMoney(refundedSum,currency):"Полный · "+formatMoney(refundedSum,currency);
+    const right=rem>0.004?"Остаток: "+formatMoney(rem,currency):"Возвращён полностью";
+    addLedgerRow(rows,"Возвраты по платежу",badge,rem>0.004?"info":"ok",right,"sub");
+   }else if(hasPending){
+    const pendSum=refunds.filter(r=>r.status==="pending").reduce((acc,r)=>acc+Number(r.amount||0),0);
+    addLedgerRow(rows,"Возвраты по платежу","В обработке","warn",formatMoney(pendSum,currency),"sub");
+   }else{
+    addLedgerRow(rows,"Возвраты по платежу","Отменены","err",String(refunds.length)+" зап.","sub");
+   }
+  }else if(refundsChecked){
+   addLedgerRow(rows,"Возвраты по платежу","Не найдены","neutral","0,00 ₽","sub");
+  }else{
+   addLedgerRow(rows,"Возвраты по платежу","Не подтверждены","warn","Ручная проверка","sub");
+  }
  }
 
- const sources=$("sources");sources.replaceChildren();
- if(Array.isArray(srcList)) for(const source of srcList){if(!source.trim())continue;const li=document.createElement("li");li.textContent=source;sources.append(li);}
- $("sources-wrap").hidden=!sources.childElementCount;
+ /* Row 4: 54-FZ Receipts (shown only when checked or receipt intent; never wastes space otherwise) */
+ const qNote=$("quiet-note");
+ if(receipts.length||receiptsChecked||data.intent==="receipt"){
+  qNote.hidden=true;
+  if(receipts.length){
+   const last=receipts[receipts.length-1];
+   const rSt=receiptStates[last.status]||[String(last.status),"neutral"];
+   const details=receipts.map(r=>(r.type==="refund"?"Возврат":"Приход")+(r.fiscal_document_number?" · ФД №"+r.fiscal_document_number:"")).join("; ");
+   addLedgerRow(rows,"Фискальный чек 54-ФЗ",rSt[0],rSt[1],details,"strong");
+  }else if(receiptsChecked){
+   addLedgerRow(rows,"Фискальный чек 54-ФЗ","Не найден в ЮKassa","neutral","Проверьте онлайн-кассу","sub");
+  }else{
+   addLedgerRow(rows,"Фискальный чек 54-ФЗ","Не подтверждён","warn","Источник недоступен","sub");
+  }
+ }else if(payment){
+  qNote.textContent="Фискальный чек 54-ФЗ не запрашивался по смыслу обращения (упомяните «чек» в вопросе при необходимости).";
+  qNote.hidden=false;
+ }else{
+  qNote.hidden=true;
+ }
 
- write("next",data.next_step||"Проверьте сведения вручную.");
- write("draft",data.draft||"Черновик не подготовлен.");
+ /* Next Steps */
+ const stepsList=$("steps-list");
+ stepsList.replaceChildren();
+ for(const item of splitSteps(data.next_step)){
+  const li=document.createElement("li");
+  const arr=document.createElement("span");
+  arr.className="steps-arrow";
+  arr.textContent="→";
+  const body=document.createElement("span");
+  body.textContent=item;
+  li.append(arr,body);
+  stepsList.append(li);
+ }
+
+ /* Editable Draft */
+ originalDraft=humanizeAmounts(data.draft||"");
+ $("draft").value=originalDraft;
+ $("reset-draft").hidden=true;
+ $("copy").disabled=!originalDraft;
  write("draft-tag",draftSources[data.draft_source]||draftSources.template);
- $("copy").disabled=!data.draft;
- write("copy-msg","");$("empty").hidden=true;$("result").hidden=false;
+ write("copy-msg","");
+
+ /* Footer Sources */
+ write("sources-line",srcList.length?srcList.join(" · "):"внешние источники не вызывались");
+
+ $("skeleton").hidden=true;
+ $("empty").hidden=true;
+ $("result").hidden=false;
 }
+
+/* CSV Drawer Toggle */
+$("csv-toggle").addEventListener("click",()=>{
+ const drawer=$("csv-drawer");
+ const nextHidden=!drawer.hidden;
+ drawer.hidden=nextHidden;
+ $("csv-toggle").setAttribute("aria-expanded",String(!nextHidden));
+ write("csv-sign",nextHidden?"+":"−");
+});
+
+/* Form Submission & Keyboard Shortcuts */
+$("question").addEventListener("keydown",e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){
+  e.preventDefault();
+  $("case-form").requestSubmit();
+ }
+});
+
+$("reset-form").addEventListener("click",()=>{
+ $("case-form").reset();
+ $("error").hidden=true;
+ $("result").hidden=true;
+ $("skeleton").hidden=true;
+ $("empty").hidden=false;
+ write("empty-title","Готово к проверке обращения");
+ write("empty-note","Введите номер заказа и текст вопроса слева, чтобы сверить данные магазина и операции в ЮKassa.");
+ write("sources-line","ожидание запроса");
+ write("copy-msg","");
+ $("order").focus();
+});
+
+$("draft").addEventListener("input",()=>{
+ $("reset-draft").hidden=($("draft").value===originalDraft);
+ write("copy-msg","");
+});
+
+$("reset-draft").addEventListener("click",()=>{
+ $("draft").value=originalDraft;
+ $("reset-draft").hidden=true;
+ write("copy-msg","Исходный текст черновика восстановлен.");
+});
+
 $("case-form").addEventListener("submit",async e=>{
- e.preventDefault();const order_id=$("order").value.trim();const question=$("question").value.trim();const button=$("analyze"),error=$("error");
- error.hidden=true;if(!order_id||question.length<3){error.textContent="Укажите номер заказа и опишите вопрос хотя бы тремя символами.";error.hidden=false;return;}
- button.disabled=true;button.textContent="Проверяем обращение…";$("results").setAttribute("aria-busy","true");$("result").hidden=true;$("verdict-pill").hidden=true;$("empty").hidden=false;
- write("result-meta","Статус операции, проверенные источники и черновик ответа.");write("empty-title","Выполняем сверку");write("empty-note","Определяем план проверки и запрашиваем данные операции.");write("announce","Проверяем обращение.");
+ e.preventDefault();
+ const order_id=$("order").value.trim();
+ const question=$("question").value.trim();
+ const btn=$("analyze"),err=$("error");
+ err.hidden=true;
+ if(!order_id||question.length<3){
+  write("error","Укажите номер заказа и опишите вопрос покупателя (минимум 3 символа).");
+  err.hidden=false;
+  return;
+ }
+ btn.disabled=true;
+ btn.textContent="Сверяем данные…";
+ $("results").setAttribute("aria-busy","true");
+ $("empty").hidden=true;
+ $("result").hidden=true;
+ $("skeleton").hidden=false;
+ write("announce","Выполняется сверка по заказу.");
  try{
-  const response=await fetch("/api/analyze",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({order_id,question})});
-  let data;try{data=await response.json();}catch{throw Error("Сервер не вернул результат. Попробуйте позже.");}
-  if(!response.ok||!data||data.error){const message=typeof data?.error==="string"?data.error:"Не удалось разобрать обращение.";throw Error(message);}
-  display(data);write("announce","Результат сверки готов.");
+  const response=await fetch("/api/analyze",{
+   method:"POST",
+   headers:{"Content-Type":"application/json",Accept:"application/json"},
+   body:JSON.stringify({order_id,question})
+  });
+  let data;
+  try{data=await response.json();}catch{throw Error("Сервер не вернул корректный JSON-ответ.");}
+  if(!response.ok||!data||data.error){
+   throw Error(typeof data?.error==="string"?data.error:"Не удалось выполнить сверку обращения.");
+  }
+  renderResult(data);
+  write("announce","Результат сверки готов.");
  }catch(ex){
-  write("error",ex.message||"Не удалось связаться с сервером.");error.hidden=false;
-  write("empty-title","Проверка не завершена");write("empty-note","Исправьте запрос или повторите попытку.");
- }finally{button.disabled=false;button.textContent="Разобрать обращение →";$("results").removeAttribute("aria-busy");}
+  $("skeleton").hidden=true;
+  $("empty").hidden=false;
+  write("empty-title","Проверка не завершена");
+  write("empty-note","Исправьте данные запроса или повторите попытку.");
+  write("error",ex.message||"Не удалось связаться с сервером.");
+  err.hidden=false;
+ }finally{
+  btn.disabled=false;
+  btn.textContent="Выполнить сверку";
+  $("results").removeAttribute("aria-busy");
+ }
 });
+
 $("copy").addEventListener("click",async()=>{
- try{await navigator.clipboard.writeText($("draft").textContent);write("copy-msg","Черновик скопирован в буфер обмена.");}
- catch{const selection=window.getSelection();const range=document.createRange();range.selectNodeContents($("draft"));selection.removeAllRanges();selection.addRange(range);write("copy-msg","Текст выделен. Скопируйте его с клавиатуры.");}
+ const text=$("draft").value;
+ if(!text)return;
+ try{
+  await navigator.clipboard.writeText(text);
+  write("copy-msg","Ответ скопирован в буфер обмена.");
+ }catch{
+  $("draft").select();
+  write("copy-msg","Текст выделен — нажмите Ctrl+C для копирования.");
+ }
 });
-let pendingCSV=null;
-let importBusy=false;
-const maxCSVBytes=256*1024;
-function importStatus(message,isError=false){
- $("import-feedback").classList.toggle("import-error",isError);write("import-feedback",message);
+
+/* CSV Two-Step Import */
+function setImportFeedback(msg,isErr=false){
+ const el=$("import-feedback");
+ el.classList.toggle("is-error",isErr);
+ write("import-feedback",msg);
 }
-function importControls(){
+function syncImportButtons(){
+ const f=$("import-file").files?.[0];
  $("import-file").disabled=importBusy;
- $("import-preview").disabled=importBusy||!$("import-file").files?.length;
+ $("import-preview").disabled=importBusy||!f;
  $("import-apply").disabled=importBusy;
  $("import-apply").hidden=pendingCSV===null;
 }
 $("import-file").addEventListener("change",()=>{
- pendingCSV=null;importStatus("");importControls();
+ pendingCSV=null;
+ const f=$("import-file").files?.[0];
+ write("file-chosen",f?f.name.slice(0,28):"Выбрать CSV…");
+ setImportFeedback("");
+ syncImportButtons();
 });
-async function postMapping(csv_text,apply){
- const response=await fetch("/api/orders/import",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({csv_text,apply})});
- let data;try{data=await response.json();}catch{throw Error("Сервер не вернул результат проверки CSV.");}
+
+async function sendMapping(csv_text,apply){
+ const response=await fetch("/api/orders/import",{
+  method:"POST",
+  headers:{"Content-Type":"application/json",Accept:"application/json"},
+  body:JSON.stringify({csv_text,apply})
+ });
+ let data;
+ try{data=await response.json();}catch{throw Error("Сервер не вернул результат проверки CSV.");}
  if(!response.ok||!data||data.error)throw Error(typeof data?.error==="string"?data.error:"Не удалось обработать CSV.");
- if(data.applied!==apply||!Number.isSafeInteger(data.order_count)||data.order_count<0)throw Error("Сервер не подтвердил результат операции.");
+ if(data.applied!==apply||!Number.isSafeInteger(data.order_count)||data.order_count<0){
+  throw Error("Сервер не подтвердил результат операции.");
+ }
  return data;
 }
+
 $("import-preview").addEventListener("click",async()=>{
- const file=$("import-file").files?.[0];if(!file||importBusy)return;
- pendingCSV=null;importBusy=true;importControls();importStatus("Проверяем CSV без изменения текущей таблицы…");
+ const file=$("import-file").files?.[0];
+ if(!file||importBusy)return;
+ pendingCSV=null;
+ importBusy=true;
+ syncImportButtons();
+ setImportFeedback("Проверяем формат и связки CSV без перезаписи текущей таблицы…");
  try{
-  if(file.size>maxCSVBytes)throw Error("Файл больше 256 КиБ. Уменьшите таблицу и выберите файл ещё раз.");
-  let csv;try{csv=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());}catch{throw Error("Файл не читается как UTF-8. Сохраните CSV в этой кодировке.");}
-  const data=await postMapping(csv,false);pendingCSV=csv;importStatus("Проверка пройдена. Заказов в файле: "+data.order_count+". Нажмите «Заменить таблицу», чтобы применить изменения.");
- }catch(ex){importStatus(ex.message||"Не удалось проверить CSV.",true);}
- finally{importBusy=false;importControls();}
+  if(file.size>maxCSVBytes)throw Error("Файл больше 256 КиБ. Уменьшите выгрузку и выберите файл повторно.");
+  let csv;
+  try{csv=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());}
+  catch{throw Error("Кодировка файла не UTF-8. Сохраните CSV в UTF-8.");}
+  const data=await sendMapping(csv,false);
+  pendingCSV=csv;
+  setImportFeedback("Проверка пройдена: заказов в файле — "+data.order_count+". Нажмите «Заменить таблицу» для применения.");
+ }catch(ex){
+  setImportFeedback(ex.message||"Ошибка проверки CSV.",true);
+ }finally{
+  importBusy=false;
+  syncImportButtons();
+ }
 });
+
 $("import-apply").addEventListener("click",async()=>{
  if(pendingCSV===null||importBusy)return;
- const csv=pendingCSV;importBusy=true;importControls();importStatus("Заменяем таблицу заказов…");
+ const csv=pendingCSV;
+ importBusy=true;
+ syncImportButtons();
+ setImportFeedback("Применяем новую таблицу заказов…");
  try{
-  const data=await postMapping(csv,true);pendingCSV=null;$("import-file").value="";
-  write("mapping-count","Заказов в текущей таблице: "+data.order_count+".");
-  $("result").hidden=true;$("verdict-pill").hidden=true;$("empty").hidden=false;write("result-meta","Статус операции, проверенные источники и черновик ответа.");write("empty-title","Таблица обновлена");write("empty-note","Запустите новую проверку по обновлённой таблице заказов.");
-  importStatus("Таблица заменена. Загружено заказов: "+data.order_count+".");await config();
- }catch(ex){importStatus(ex.message||"Не удалось подтвердить замену таблицы.",true);}
- finally{importBusy=false;importControls();}
+  const data=await sendMapping(csv,true);
+  pendingCSV=null;
+  $("import-file").value="";
+  write("file-chosen","Выбрать CSV…");
+  $("result").hidden=true;
+  $("empty").hidden=false;
+  write("empty-title","Таблица заказов обновлена");
+  write("empty-note","Загружено заказов: "+data.order_count+". Введите номер заказа для новой проверки.");
+  setImportFeedback("Таблица успешно заменена (заказов: "+data.order_count+").");
+  await loadConfig();
+ }catch(ex){
+  setImportFeedback(ex.message||"Не удалось применить таблицу.",true);
+ }finally{
+  importBusy=false;
+  syncImportButtons();
+ }
 });
-config();
+
+loadConfig();
 </script>
 </body>
 </html>

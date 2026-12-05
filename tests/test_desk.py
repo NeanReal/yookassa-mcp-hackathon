@@ -33,6 +33,21 @@ class DeskTest(unittest.TestCase):
         self.assertEqual(r["refunds"][0]["amount"], "900.00")
         self.assertEqual(len(r["sources"]), 4)
 
+    def test_hybrid_payment_and_refund_includes_both_next_steps(self):
+        d = Desk(
+            {"HYB-1": {"payment_id": "22222222-2222-4222-8222-222222222222", "order_status": "unpaid", "order_amount": "3000.00"}},
+            DemoMCP(),
+            Mock(),
+            "demo",
+        )
+        d.planner.plan.return_value = {"intent": "payment", "tone": "empathetic", "checks": ["refunds"]}
+        d.planner.compose_draft.side_effect = ModelError()
+        r = d.analyze("HYB-1", "Деньги списались потом вернулись")
+        self.assertEqual(r["verdict"], "mismatch")
+        self.assertIn("webhook", r["next_step"])
+        self.assertIn("возвращённые позиции", r["next_step"])
+        self.assertIn("900.00 RUB", r["draft"])
+
     def test_receipt_only_investigation(self):
         r = demo().analyze("DEMO-1042", "Пришлите фискальный чек об оплате заказа")
         self.assertEqual(r["intent"], "receipt")
